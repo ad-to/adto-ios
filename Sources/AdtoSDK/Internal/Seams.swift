@@ -38,8 +38,9 @@ struct TransportException: Error, Equatable {
 protocol HttpTransport: Sendable {
   /// One request in, one answer out, whatever its status is.
   ///
-  /// - Returns: nil when the permit was revoked in time. Then it was not sent, or in
-  ///   rare cases just now: a second try needs the same attempt id.
+  /// - Returns: nil when the permit was revoked in time. Then it was not sent.
+  ///   In rare cases the server has it all the same, so a second try needs the same
+  ///   attempt id.
   func send(_ request: HttpRequest, permit: SendPermit?) async throws(TransportException) -> HttpResponse?
 }
 

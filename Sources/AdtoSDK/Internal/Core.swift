@@ -90,8 +90,8 @@ final class Core {
   }
 
   /// Whether the slots do their work: from `collectionOn` to a no. Later than
-  /// `isEnabled`, which is true from the start or the yes on. Outside of it the
-  /// install part is asked only whether an earlier launch registered it.
+  /// `isEnabled`, which is true from the start or the yes on. Outside of it
+  /// nothing starts the install part or waits for it.
   private(set) var isCollecting = false
 
   private func collectionOn(_ cause: CollectionCause) {
