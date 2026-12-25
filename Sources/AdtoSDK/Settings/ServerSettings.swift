@@ -6,6 +6,8 @@ final class ServerSettings {
   static let firstWaitMs: Int64 = 2_500
   /// How long a link of the account's own domain waits for the account's name.
   static let accountWaitMs: Int64 = 1_500
+  /// How long the request waits for the app's bundle id, and then goes without.
+  static let appInfoWaitMs: Int64 = 3_000
 
   private unowned let core: Core
   private var store: SdkSettingsStore
@@ -22,8 +24,8 @@ final class ServerSettings {
   var current: SdkSettings? { store.settings }
 
   /// Reads the file. Sends nothing.
-  func load() {
-    store.load()
+  func load(_ config: AdtoConfig) {
+    store.load(owner: SdkSettingsStore.owner(of: config))
   }
 
   /// Fetches them if they are old and collection is on. Nobody waits.
@@ -93,12 +95,14 @@ final class ServerSettings {
   }
 
   private func ended(_ settings: SdkSettings?, generation: Int) {
-    if let settings { store.save(settings, nowMs: core.seams.clock.wallMs()) }
+    // Nothing is kept from an answer that came after a no.
+    if let settings, core.canSend(generation) { store.save(settings, nowMs: core.seams.clock.wallMs()) }
     for answer in waiting.removeValue(forKey: generation) ?? [] { answer.give(settings) }
   }
 
   private static func request(_ line: AdtoLine, generation: Int) async -> SdkSettings? {
-    let bundleID = await line.seams.device.appInfo()?.bundleID
+    let device = line.seams.device
+    let bundleID = await line.seams.within(appInfoWaitMs) { await device.appInfo() }?.bundleID
     let query = bundleID.map { "?package=\(UrlText.queryComponent($0))" } ?? ""
     let call = ApiCall(method: .get, path: "/api/v1/sdk-config\(query)", origin: .sdk(generation: generation))
     do throws(AdtoError) {

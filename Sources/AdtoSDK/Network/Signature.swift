@@ -19,7 +19,7 @@ enum Signature {
     return [("x-adto-timestamp", timestamp), ("x-adto-signature", "v1=\(hex(code))")]
   }
 
-  private static func hex(_ bytes: some Sequence<UInt8>) -> String {
+  static func hex(_ bytes: some Sequence<UInt8>) -> String {
     let digits = Array("0123456789abcdef")
     return String(bytes.flatMap { [digits[Int($0 >> 4)], digits[Int($0 & 15)]] })
   }

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// The app's settings in the dashboard, as the server sends them. What the app
@@ -45,8 +46,7 @@ extension SdkSettings {
       cacheSeconds: json["cache_seconds"]?.int ?? usual.cacheSeconds)
   }
 
-  /// All of them, also those for Android: another AdTo SDK in a later version of
-  /// the app reads the same file.
+  /// All of them, also those for Android, as the server sends them.
   var json: JsonObject {
     [
       "app_id": .string(appID),
@@ -70,6 +70,8 @@ extension SdkSettings {
 /// a launch without a connection uses the last ones.
 struct SdkSettingsStore {
   private let files: any StateFiles
+  /// Whose settings these are.
+  private var owner = ""
   private(set) var settings: SdkSettings?
   private var fetchedAtMs: Int64?
 
@@ -77,15 +79,27 @@ struct SdkSettingsStore {
     self.files = files
   }
 
-  /// A file that can't be read is no file: the server has the settings.
-  mutating func load() {
-    guard let data = try? files.read(.serverSettings), let json = Json(data)?.object else { return }
+  /// Settings belong to one key and one server. This names both in the file and
+  /// tells nothing about the key.
+  static func owner(of config: AdtoConfig) -> String {
+    let text = "\(config.apiKey)\n\(config.effectiveBaseUrl)"
+    return String(Signature.hex(SHA256.hash(data: Data(text.utf8))).prefix(16))
+  }
+
+  /// A file that can't be read is no file: the server has the settings. Nor is
+  /// one of another owner, or of nobody.
+  mutating func load(owner: String) {
+    self.owner = owner
+    guard let data = try? files.read(.serverSettings), let json = Json(data)?.object,
+      json["owner"]?.string == owner
+    else { return }
     settings = json["config"]?.object.map { SdkSettings($0) }
     fetchedAtMs = json["fetched_at"]?.string.flatMap { IsoTime.ms($0) }
   }
 
+  /// A time in the future is from a clock that was wrong, and says nothing.
   func isFresh(nowMs: Int64) -> Bool {
-    guard let settings, let fetchedAtMs else { return false }
+    guard let settings, let fetchedAtMs, nowMs >= fetchedAtMs else { return false }
     return Double(nowMs - fetchedAtMs) < Double(settings.cacheSeconds) * 1_000
   }
 
@@ -93,7 +107,9 @@ struct SdkSettingsStore {
   mutating func save(_ settings: SdkSettings, nowMs: Int64) {
     self.settings = settings
     fetchedAtMs = nowMs
-    let file: JsonObject = ["fetched_at": .string(IsoTime.text(ms: nowMs)), "config": .object(settings.json)]
+    let file: JsonObject = [
+      "fetched_at": .string(IsoTime.text(ms: nowMs)), "owner": .string(owner), "config": .object(settings.json),
+    ]
     try? files.write(Json.object(file).data, to: .serverSettings)
   }
 }

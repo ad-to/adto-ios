@@ -68,6 +68,25 @@ final class SettingsTests: XCTestCase {
     XCTAssertNotNil(h.disk[.serverSettings])
   }
 
+  /// The phone does not say which app this is. The start is not held longer for
+  /// it, and the request goes without.
+  func testAPhoneThatDoesNotAnswerDoesNotHoldTheRequest() async {
+    let log = SlotLog()
+    let h = harness(log)
+    _ = h.device.hold(.appInfo)
+    await h.start()
+    await h.sceneActive()
+    await h.advance(2_500)
+    XCTAssertEqual(log.entries, ["on screen", "linksReady"])
+    await h.advance(499)
+    XCTAssertEqual(h.server.lines, [])
+    await h.advance(1)
+    XCTAssertEqual(h.server.lines, ["GET \(Self.path)"])
+    XCTAssertEqual(h.server.requests.first?.query, [:])
+    let name = await username(h)
+    XCTAssertEqual(name, "acme")
+  }
+
   func testWithoutAConnectionTheStartGoesOn() async {
     let log = SlotLog()
     let h = harness(log)
@@ -125,20 +144,61 @@ final class SettingsTests: XCTestCase {
     XCTAssertEqual(name, "other")
   }
 
-  /// The Flutter SDK writes the time without a zone.
-  func testAFileOfAnotherSDKIsRead() async {
+  /// The account of another key has other links and other choices. A file of an
+  /// earlier SDK does not say whose it is.
+  func testSettingsBelongToOneKeyAndOneServer() async throws {
+    var otherKey = Harness.config
+    otherKey.apiKey = "adto_pub_another"
+    var otherServer = Harness.config
+    otherServer.baseUrl = "https://api.example.com"
+    var sameServer = Harness.config
+    sameServer.baseUrl = "https://api.adto.app/"
+    for (config, isKnown) in [(otherKey, false), (otherServer, false), (sameServer, true), (Harness.config, true)] {
+      let h = harness(SlotLog())
+      await h.start()
+      await h.sceneActive()
+      let file = try XCTUnwrap(h.disk[.serverSettings])
+      XCTAssertFalse(file.contains(Harness.config.apiKey))
+      await h.relaunch()
+      await h.start(config)
+      let name = await username(h)
+      XCTAssertEqual(name, isKnown ? "acme" : nil)
+      await h.sceneActive()
+      XCTAssertEqual(h.server.lines.count, isKnown ? 0 : 1)
+    }
     let h = harness(SlotLog())
-    let format = DateFormatter()
-    format.locale = Locale(identifier: "en_US_POSIX")
-    format.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'456'"
-    let time = format.string(from: IsoTime.date(ms: h.time.wallMs() - 60_000))
     h.disk[.serverSettings] =
-      #"{"fetched_at":"\#(time)","config":{"app_id":"a","username":"acme","cache_seconds":3600}}"#
+      #"{"fetched_at":"2026-12-25T11:59:00.000Z","config":{"username":"old","cache_seconds":3600}}"#
+    await h.start()
+    let name = await username(h)
+    XCTAssertNil(name)
+  }
+
+  func testTheOwnerInTheFile() {
+    var config = AdtoConfig(apiKey: "adto_pub_abc")
+    // Made with Python's `hashlib`. The other AdTo SDKs write the same.
+    XCTAssertEqual(SdkSettingsStore.owner(of: config), "36fd5fe13f24bad6")
+    config.baseUrl = "http://localhost:3000/"
+    XCTAssertEqual(SdkSettingsStore.owner(of: config), "94d18ce0566742f3")
+  }
+
+  /// The phone's clock was ahead when the file was written, and was set right.
+  func testAFileFromTheFutureIsNotFresh() async {
+    let h = harness(SlotLog())
+    await h.start()
+    await h.sceneActive()
+    h.time.moveWallClock(byMs: -366 * 86_400_000)
+    await h.relaunch()
+    await h.start()
+    await h.sceneActive()
+    XCTAssertEqual(h.server.lines.count, 1)
+    let name = await username(h)
+    XCTAssertEqual(name, "acme")
+    // Now its time is right.
+    await h.relaunch()
     await h.start()
     await h.sceneActive()
     XCTAssertEqual(h.server.lines, [])
-    let name = await username(h)
-    XCTAssertEqual(name, "acme")
   }
 
   func testAFileThatCannotBeReadIsNoFile() async {
@@ -185,6 +245,7 @@ final class SettingsTests: XCTestCase {
     store.save(SdkSettings(), nowMs: 1_000)
     XCTAssertTrue(store.isFresh(nowMs: 3_600_999))
     XCTAssertFalse(store.isFresh(nowMs: 3_601_000))
+    XCTAssertFalse(store.isFresh(nowMs: 999), "written in the future")
     store.save(SdkSettings(["cache_seconds": .int(.max)]), nowMs: 1_000)
     XCTAssertTrue(store.isFresh(nowMs: 3_601_000))
     store.save(SdkSettings(["cache_seconds": .int(0)]), nowMs: 1_000)
@@ -204,6 +265,103 @@ final class SettingsTests: XCTestCase {
     await h.settle()
     XCTAssertEqual(h.server.lines, ["GET \(Self.path)"])
     XCTAssertEqual(log.entries, ["linksReady", "on yes"])
+  }
+
+  /// Not even prepared: nothing is read from the phone either.
+  func testWhoAsksForTheSettingsWhileCollectionIsOffGetsNone() async throws {
+    let h = harness(SlotLog())
+    await h.start(AdtoConfig(apiKey: "k", enabled: false))
+    let asked = h.call { [line = h.line] _ in
+      let (name, latest) = await line.run {
+        ($0.core.serverSettings.accountUsername(), $0.core.serverSettings.latest())
+      }
+      let answers = (await name(), await latest())
+      return answers.0 == nil && answers.1 == nil
+    }
+    await h.settle()
+    XCTAssertTrue(asked.isDone, "at once")
+    let isNothing = try await asked.value()
+    XCTAssertTrue(isNothing)
+    XCTAssertEqual(h.device.reads, [])
+    XCTAssertEqual(h.time.timersMs, [])
+    XCTAssertEqual(h.server.lines, [])
+  }
+
+  /// An app that asks first gets what the account chose from the first report
+  /// on, too. The app itself does not wait.
+  func testAYesWaitsForTheSettings() async throws {
+    let log = SlotLog()
+    let h = harness(log)
+    h.server.reply(to: Self.path, .wire("sdk-config", delayMs: 500))
+    await h.start(AdtoConfig(apiKey: "k", enabled: false))
+    await h.sceneActive()
+    try await h.adto.setEnabled(true)
+    let isEnabled = await h.adto.isEnabled()
+    XCTAssertTrue(isEnabled)
+    await h.advance(499)
+    XCTAssertEqual(log.entries, ["linksReady"])
+    // A second yes changes nothing.
+    try await h.adto.setEnabled(true)
+    await h.advance(1)
+    XCTAssertEqual(log.entries, ["linksReady", "on yes"])
+    let name = await username(h)
+    XCTAssertEqual(name, "acme")
+    XCTAssertEqual(h.server.lines.count, 1)
+    // Now they are there, and the next yes starts in the same step.
+    try await h.adto.setEnabled(false)
+    try await h.adto.setEnabled(true)
+    XCTAssertEqual(log.entries, ["linksReady", "on yes", "off", "on yes"])
+  }
+
+  func testAYesDoesNotWaitForLong() async throws {
+    let log = SlotLog()
+    let h = harness(log)
+    _ = h.server.holdAnswers(to: Self.path)
+    await h.start(AdtoConfig(apiKey: "k", enabled: false))
+    await h.sceneActive()
+    try await h.adto.setEnabled(true)
+    await h.advance(2_499)
+    XCTAssertEqual(log.entries, ["linksReady"])
+    await h.advance(1)
+    XCTAssertEqual(log.entries, ["linksReady", "on yes"])
+  }
+
+  func testANoWhileAYesWaits() async throws {
+    let log = SlotLog()
+    let h = harness(log)
+    let answers = h.server.holdAnswers(to: Self.path)
+    await h.start(AdtoConfig(apiKey: "k", enabled: false))
+    await h.sceneActive()
+    try await h.adto.setEnabled(true)
+    await h.settle()
+    try await h.adto.setEnabled(false)
+    answers.release()
+    await h.advance(5_000)
+    XCTAssertEqual(log.entries, ["linksReady", "off"])
+    // Again, and this time a yes comes after it.
+    h.server.reply(to: Self.path, .wire("sdk-config", delayMs: 100))
+    try await h.adto.setEnabled(true)
+    await h.settle()
+    try await h.adto.setEnabled(false)
+    try await h.adto.setEnabled(true)
+    await h.advance(5_000)
+    XCTAssertEqual(log.entries, ["linksReady", "off", "off", "on yes"])
+  }
+
+  /// The request had begun before the no. What it brings is not written down.
+  func testNothingIsKeptFromAnAnswerAfterANo() async throws {
+    let h = harness(SlotLog())
+    let answers = h.server.holdAnswers(to: Self.path)
+    await h.start()
+    await h.sceneActive()
+    try await h.adto.setEnabled(false)
+    h.disk.forgetOperations()
+    answers.release()
+    await h.settle()
+    XCTAssertEqual(h.server.lines.count, 1)
+    XCTAssertEqual(h.disk.operations, [])
+    let name = await username(h)
+    XCTAssertNil(name)
   }
 
   func testANoWhileTheStartWaits() async throws {
@@ -230,7 +388,8 @@ final class SettingsTests: XCTestCase {
     try await h.adto.setEnabled(true)
     answers.release()
     await h.advance(5_000)
-    XCTAssertEqual(log.entries, ["off", "on yes", "linksReady"])
+    XCTAssertEqual(log.entries.filter { $0 != "linksReady" }, ["off", "on yes"])
+    XCTAssertEqual(log.entries.filter { $0 == "linksReady" }.count, 1)
   }
 
   // MARK: - The account of a link

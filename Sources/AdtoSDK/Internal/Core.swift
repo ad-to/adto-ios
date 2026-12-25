@@ -29,7 +29,7 @@ final class Core {
   func start(_ config: AdtoConfig) {
     self.config = config
     seams.log.setDebug(config.debugLogging)
-    serverSettings.load()
+    serverSettings.load(config)
   }
 
   /// A problem of the start that the app should know about.
@@ -42,19 +42,24 @@ final class Core {
     guard config != nil, !hasShownScreen else { return }
     hasShownScreen = true
     guard isEnabled else { return slots.links.linksReady() }
-    // The settings come first: the install and the links depend on them.
-    let generation = generation
-    serverSettings.refresh { core in
-      // After a no and a new yes, that yes has started everything.
-      if core.canSend(generation) { core.collectionOn(.screen) }
-      core.slots.links.linksReady()
-    }
+    collectWithSettings(.screen) { $0.slots.links.linksReady() }
   }
 
   /// The app came back to the screen.
   func foreground() {
     guard hasShownScreen else { return }
     slots.install.foreground()
+  }
+
+  /// The settings come first, so that what the account chose holds from the
+  /// first report on. A no while this waits stops it, and a yes after that no
+  /// starts it again by itself. `next` runs in any case.
+  private func collectWithSettings(_ cause: CollectionCause, then next: @escaping @Sendable (Core) -> Void = { _ in }) {
+    let generation = generation
+    serverSettings.refresh { core in
+      if core.canSend(generation) { core.collectionOn(cause) }
+      next(core)
+    }
   }
 
   private func collectionOn(_ cause: CollectionCause) {
@@ -91,10 +96,7 @@ final class Core {
     let wasEnabled = isEnabled
     if isDenied { discardReportsThrough = linkArrivals }
     choice = true
-    if !wasEnabled, hasShownScreen {
-      serverSettings.refresh()
-      collectionOn(.yes)
-    }
+    if !wasEnabled, hasShownScreen { collectWithSettings(.yes) }
     return .success(())
   }
 

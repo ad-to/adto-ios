@@ -198,6 +198,7 @@ final class AdtoTests: XCTestCase {
     // Not asked yet is no no: the event waits for the answer.
     h.adto.trackEvent("kept")
     try await h.adto.setEnabled(true)
+    await h.settle()
     XCTAssertEqual(log.entries, ["linksReady", "event kept", "on yes"])
   }
 
