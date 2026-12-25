@@ -41,13 +41,18 @@ For Flutter and React Native there are finished SDKs:
   left on the phone are sent.
 - The install: it is registered once, with the first screen, and tried again when that fails.
   `installs` and `currentInstall` give the server's answer. An app that comes from the Flutter SDK
-  keeps its install. The link on the pasteboard and the Apple Ads token are not sent yet, so the
-  server cannot always tell which link brought the install.
+  keeps its install.
+- What brought the install: at the first launch the SDK looks for an AdTo link that the user copied
+  on the link's page. iOS can ask the user first. The install waits up to six seconds for the
+  answer, and a later one is sent after it. Any other text stays on the phone. The link is removed
+  from the pasteboard when it led to the install and nothing was copied since. The account's settings
+  or `collect` turn this off. With `.appleSearchAdsToken` in `collect` the Apple Ads token is sent
+  too, by a later launch when it was not there in time.
 - Once a day the server hears that the phone was active, if the app lets the SDK collect the device
   id.
 - Inside the package: the device layer, which reads the app version, install dates, device id,
   connection type, model, screen and language for the install, and keeps the SDK's files out of
-  backups. It can also read the pasteboard and the Apple Ads token, which nothing uses yet.
+  backups.
 - Also inside the package: signed requests to the server with their limits and clock correction.
 - The privacy manifest is part of the package. The SDK does not link AdSupport or
   AppTrackingTransparency.

@@ -19,6 +19,8 @@ All notable changes to adto-ios are listed here. The format is based on
   wait on the phone. It sends no event for a new install before the user sees the app.
 - The registration of the install, with its answer in `installs` and `currentInstall`, and the daily
   sign that a phone is active. An install that the Flutter SDK registered is not registered again.
+- The link that a user copied before the install and the Apple Ads token go with the registration, or
+  after it when they come late. `installs` gives the new answer when that changes it.
 - Links that open the app reach it, through `linkClicks`, `getInitialLink` and `handleUrl`: in
   order, once, and also with collection off. They are not reported yet and come without
   `linkResolution`.
