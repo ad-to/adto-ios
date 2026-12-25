@@ -67,7 +67,9 @@ final class LateClaims: ClaimsSlot {
   }
 
   func lateClaimAtStart(generation: Int) {
-    guard let state = core.registrar?.store.current, state.status == .tracked, !state.isAppleAdsClaimed else { return }
+    guard let registrar = core.registrar, registrar.isChecked, let state = registrar.store.current,
+      state.status == .tracked, !state.isAppleAdsClaimed
+    else { return }
     let readToken = token(generation)
     core.start { line in
       guard let token = await readToken() else { return }
@@ -159,9 +161,12 @@ final class LateClaims: ClaimsSlot {
 
   /// The install that counts now, once the server has it. Only from the record of the
   /// registration: `Core.installID` can also be one that `getAttributionData` was told,
-  /// and nothing that this phone knows belongs to that.
+  /// and nothing that this phone knows belongs to that. Nor to one that a backup may have
+  /// brought here.
   private var registeredID: String? {
-    guard let state = core.registrar?.store.current, state.status == .tracked else { return nil }
+    guard let registrar = core.registrar, registrar.isChecked, let state = registrar.store.current,
+      state.status == .tracked
+    else { return nil }
     return state.installID
   }
 

@@ -104,6 +104,41 @@ final class PartsTogetherTests: XCTestCase {
     XCTAssertEqual(h.savedInstall?["asa_claimed"], .bool(false))
   }
 
+  /// The phone does not tell its date, so the files can have come with the backup of
+  /// another one.
+  func testWithoutThePhonesDateOnlyEventsNameWhatABackupMayHaveBrought() async throws {
+    let h = Harness.withALink(nil, .complete)
+    h.device.values.appleAdsToken = Claims.token
+    let dates = h.device.values.installDates
+    h.device.values.installDates?.documentsCreatedMs = nil
+    h.disk[.install] = SavedInstall.text(
+      "tracked", agoMs: 1_000, ["install_id": .string("other-phone"), "package_first_install_ts": .int(5)])
+    h.disk[.sdkState] = #"{"install_id":"other-phone"}"#
+    var config = Claims.withToken
+    config.collect = [.appleSearchAdsToken]
+    await h.start(config)
+    await h.sceneActive()
+    await h.receive("spring")
+    h.adto.trackEvent("a")
+    await h.flush()
+    let call = h.call { try await $0.getAttributionData() }
+    await h.advance(10_000)
+    let install = try await call.value()
+    XCTAssertNil(install)
+    XCTAssertEqual(h.server.requests(to: "/api/v1/attribution").count, 0)
+    XCTAssertEqual(h.server.claims.map(\.path), [])
+    XCTAssertEqual(h.server.requests(to: "/api/v1/app-opens").map { $0.body?.object?["install_id"] }, [nil])
+    XCTAssertEqual(
+      h.server.requests(to: "/api/v1/events").map { $0.body?.object?["install_id"] }, [.string("other-phone")])
+
+    // The next launch hears it, and this install is registered.
+    await h.relaunch()
+    h.device.values.installDates = dates
+    await h.start(config)
+    await h.sceneActive()
+    XCTAssertEqual(h.server.installs.count, 1)
+  }
+
   /// The user copied the link, installed the app, and then opened it with the same link.
   /// It counts as an open and as what brought the install, and the app gets it once.
   func testALinkThatOpenedTheAppCanBeOnThePasteboardToo() async {

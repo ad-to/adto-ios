@@ -91,7 +91,8 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   number that the server has not refused, not the one that was reported last.
 - **No report names the install of another phone.** A backup brings the SDK's files along, so the
   file of the install is compared with this phone, and one of another phone is dropped. When the
-  phone does not tell its date in time, a try to register keeps the file as it is.
+  phone does not tell its date in time, a try to register keeps the file as it is, and in that launch only
+  events name its id: no claim, no open of a link and no question about the install does.
 - **An answer without `x-request-id` is not from AdTo.** The sign-in page of a Wi-Fi network or a
   gateway says nothing about a link, whatever its status is.
 - **Data of a link is never cut.** `createLink` fails when the request is over 1 MB, or when the

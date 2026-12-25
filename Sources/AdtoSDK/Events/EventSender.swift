@@ -59,6 +59,8 @@ extension Core {
       seams.log.debug("The server refused a batch of events for good (HTTP \(response.status))")
       return .refused
     }
+    // The sign-in page of a Wi-Fi network has not taken them.
+    guard response.headers["x-request-id"] != nil else { return .keep }
     guard canSend(generation) else { return .accepted }
     let answer = Json(response.body)?.object
     if let refused = answer?["rejected"]?.array, !refused.isEmpty {

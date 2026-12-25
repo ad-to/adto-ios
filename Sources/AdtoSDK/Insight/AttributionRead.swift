@@ -17,7 +17,7 @@ struct AttributionRead: Sendable {
     }
     // An id that nobody compared with this phone yet is not asked for.
     let installID = await line.run { [isOwn] line in
-      isOwn || line.core.registrar?.store.current != nil ? line.core.installID : nil
+      isOwn || line.core.registrar?.isChecked == true ? line.core.installID : nil
     }
     guard let query = Self.query(deviceID: deviceID, installID: installID) else { return .success(nil) }
     let call = ApiCall(method: .get, path: "/api/v1/attribution?\(query)", origin: .sdk(generation: generation))
@@ -69,7 +69,9 @@ extension Core {
       // Only when the registration is over and left none. Before that the answer can be
       // about an earlier install of this phone, or one that the server has lost since,
       // and events would name it.
-      if registrar?.isSettled == true, installID == nil, let id = install.installId, !id.isEmpty {
+      if registrar?.isSettled == true, registrar?.isChecked == true, installID == nil, let id = install.installId,
+        !id.isEmpty
+      {
         state.setInstallID(id)
       }
       return .success(install)
