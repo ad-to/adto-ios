@@ -193,8 +193,7 @@ final class LinkPipeline: LinkSlot {
 
   /// A link of the account's own domain does not say whose it is. Asks for the
   /// account, which can take a moment, and goes on without it when nobody knows. A
-  /// no ends that wait.
-  /// Consent can have changed when `next` runs.
+  /// no ends that wait, so consent can have changed when `next` runs.
   private func withAccount(_ next: @escaping @Sendable (LinkPipeline, String) -> Void) {
     let account = core.serverSettings.accountUsername()
     core.start { line in
