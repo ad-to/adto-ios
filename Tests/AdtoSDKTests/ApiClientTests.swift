@@ -112,7 +112,8 @@ final class ApiClientTests: XCTestCase {
     XCTAssertEqual(unreadable?.requestId, "r-2")
 
     h.server.tellsTime = false
-    for body in ["<html>Sign in to the Wi-Fi</html>", "[]", ""] {
+    let link = FakeServer.Reply.wire("link").body
+    for body in ["<html>Sign in to the Wi-Fi</html>", "[]", "", link] {
       h.server.reply(to: "/api/v1/links", .json(body, status: 201))
       unreadable = await error()
       XCTAssertEqual(unreadable, .network("Failed: the answer is not from AdTo"), body)
