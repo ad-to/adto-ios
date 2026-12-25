@@ -33,6 +33,9 @@ struct ApiCall: Sendable {
   /// Whether a request that the server refused for its time is sent once more.
   /// Not for events: they carry times too, and their queue sends them again.
   var isSentAgain = true
+  /// Asked on the line, in the step that signs it, for a report that something other
+  /// than a no can make pointless.
+  var isWanted: @Sendable (Core) -> Bool = { _ in true }
 }
 
 /// Sends calls from a job. Consent, signature and server clock belong to the
@@ -46,8 +49,9 @@ struct ApiClient: Sendable {
 
   /// The server's answer, whatever its status is.
   ///
-  /// - Returns: nil when consent no longer allowed the call. Then nothing was
-  ///   sent, or only a request that the server refused for its time.
+  /// - Returns: nil when consent no longer allowed the call, or nobody wants it any
+  ///   more. Then nothing was sent, or only a request that the server refused for its
+  ///   time.
   func send(_ call: ApiCall) async throws(TransportException) -> HttpResponse? {
     let clock = line.seams.clock
     let endMs = clock.monoMs() + call.timeoutMs
@@ -131,7 +135,7 @@ extension Core {
   /// Makes and signs a request. On the line, so nothing can change between the
   /// check of consent, the signature and the permit.
   fileprivate func prepare(_ call: ApiCall, timeoutMs: Int64) -> ApiClient.Prepared? {
-    guard let config else { return nil }
+    guard let config, call.isWanted(self) else { return nil }
     var permit: SendPermit?
     if case .sdk(let generation) = call.origin {
       permit = self.permit(for: generation)
