@@ -9,7 +9,7 @@ struct Wiring: Sendable {
       claims: NoClaims(),
       links: NoLinks(),
       linkApi: NoLinkApi(),
-      telemetry: NoTelemetry(core),
+      telemetry: Telemetry(core),
       insight: NoInsight()
     )
   }

@@ -50,7 +50,7 @@ extension Core {
   /// - Parameter sentID: the install that the batch named. There can be another one
   ///   by now.
   /// - Parameter isInstallStuck: the batch gave up its wait for the install, whose
-  ///   try may still be running. A second one beside it could register twice.
+  ///   try may still be running. Then there is nothing to try again.
   private func batchEnded(
     _ response: HttpResponse, installID sentID: String?, isInstallStuck: Bool, generation: Int
   ) -> BatchOutcome {
