@@ -547,6 +547,32 @@ final class InstallOrderTests: XCTestCase {
     XCTAssertEqual(other.savedState?["install_id"], .string("other-phone"))
   }
 
+  /// A look that ends after a no changes nothing.
+  func testANoAtEveryStepOfAStartInTheBackgroundKeepsTheStateAsItWas() async throws {
+    var forgotten = 0
+    for steps in 0..<60 {
+      let h = withABackupOfAnotherPhone()
+      h.jobs.pause()
+      h.adto.initialize(Harness.config)
+      var isOver = false
+      for _ in 0..<steps where !h.jobs.step() { isOver = true }
+      let atTheNo = Locked(String?.none)
+      h.line.post { line in
+        let id = line.core.state.installID
+        atTheNo.withLock { $0 = id }
+        _ = line.core.setEnabled(false)
+      }
+      h.jobs.resume()
+      await h.settle()
+      let id = atTheNo.withLock { $0 }
+      let now = await h.core { $0.state.installID }
+      XCTAssertEqual(now, id, "after \(steps) steps")
+      if id == nil { forgotten += 1 }
+      if isOver { return XCTAssertTrue(0 < forgotten && forgotten < steps, "\(forgotten) of \(steps)") }
+    }
+    XCTFail("the work never ended")
+  }
+
   /// The phone answers the start only after the first try has registered it.
   func testALateDateDoesNotForgetTheNewId() async {
     let h = withABackupOfAnotherPhone()

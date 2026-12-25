@@ -17,8 +17,8 @@ final class InstallRegistrar: InstallSlot {
   /// No try will follow in this process, whatever happens. Only `recover` starts
   /// again.
   private var isSettled = false
-  /// How the last try failed. Nil also when it only found another one on its way.
-  private var lastFailure: InstallFailure?
+  /// The last try had no connection, so one that works again can start the next.
+  private var hadNoConnection = false
   private var endedAtMs: Int64 = 0
   private var failures = 0
   /// When the next try is due. Nil: only a new start or a yes brings one.
@@ -82,7 +82,7 @@ final class InstallRegistrar: InstallSlot {
   ///   had none starts before its time, but not one that the server refused.
   func retry(force: Bool) {
     guard core.isCollecting else { return }
-    let isEarly = force && lastFailure?.isFixedByAConnection == true && nowMs - endedAtMs >= Self.retrySpacingMs
+    let isEarly = force && hadNoConnection && nowMs - endedAtMs >= Self.retrySpacingMs
     if isDue || isEarly { start() }
   }
 
@@ -136,7 +136,10 @@ final class InstallRegistrar: InstallSlot {
   fileprivate enum End: Sendable {
     case settled
     case inFlight(leftMs: Int64)
-    case failed(InstallFailure, retryAfterMs: Int64? = nil)
+    /// - Parameter isFromElsewhere: something in between answered, not the server. That
+    ///   connection works, so only the timer brings the next try: when a server is
+    ///   down, not every phone may ask again at once.
+    case failed(InstallFailure, retryAfterMs: Int64? = nil, isFromElsewhere: Bool = false)
   }
 
   /// Does nothing while a try runs.
@@ -154,7 +157,7 @@ final class InstallRegistrar: InstallSlot {
   private func ended(_ end: End, generation: Int) {
     isTrying = false
     endedAtMs = nowMs
-    lastFailure = nil
+    hadNoConnection = false
     if case .settled = end {
       isSettled = true
     } else if !core.canSend(generation) {
@@ -162,8 +165,8 @@ final class InstallRegistrar: InstallSlot {
       if core.isCollecting { return start() }
     } else if case .inFlight(let leftMs) = end {
       retry(afterMs: leftMs + 1_000)
-    } else if case .failed(let failure, let retryAfterMs) = end {
-      lastFailure = failure
+    } else if case .failed(let failure, let retryAfterMs, let isFromElsewhere) = end {
+      hadNoConnection = failure.isFixedByAConnection && !isFromElsewhere
       if failure.isTransient {
         let waitMs = Self.retryWaitsMs[min(failures, Self.retryWaitsMs.count - 1)]
         failures += 1
@@ -233,8 +236,7 @@ private struct InstallTry: Sendable {
 
   private enum Answer: Sendable {
     case registered(AdtoInstall, id: String)
-    /// - Parameter isRedirect: a second request would only be sent away again.
-    case failed(InstallFailure, retryAfterMs: Int64?, isRedirect: Bool = false)
+    case failed(InstallFailure, retryAfterMs: Int64?, isFromElsewhere: Bool = false)
   }
 
   func run() async -> InstallRegistrar.End {
@@ -248,7 +250,7 @@ private struct InstallTry: Sendable {
     let reads = await InstallReads.all(
       line, dates: dates, isRecovery: state.recoveredFrom != nil, generation: generation)
     var answer = await post(state, reads)
-    if case .failed(let failure, let retryAfterMs, isRedirect: false) = answer, failure.isWorthASecondRequest,
+    if case .failed(let failure, let retryAfterMs, isFromElsewhere: false) = answer, failure.isWorthASecondRequest,
       retryAfterMs ?? 0 <= Self.maxRetryAfterMs,
       await line.sleep(retryAfterMs ?? RetryPolicy.backoffMs(attempt: 1), generation: generation)
     {
@@ -259,9 +261,9 @@ private struct InstallTry: Sendable {
       case .registered(let install, let id):
         line.core.registrar?.registered(install, id: id, generation: generation)
         return .settled
-      case .failed(let failure, let retryAfterMs, _):
+      case .failed(let failure, let retryAfterMs, let isFromElsewhere):
         let failure = line.core.registrar?.failed(failure, generation: generation) ?? failure
-        return .failed(failure, retryAfterMs: retryAfterMs)
+        return .failed(failure, retryAfterMs: retryAfterMs, isFromElsewhere: isFromElsewhere)
       }
     }
   }
@@ -279,21 +281,18 @@ private struct InstallTry: Sendable {
     guard let response else { return .failed(.interrupted, retryAfterMs: nil) }
     let json = Json(response.body)?.object
     // The server puts its id on every answer and never redirects this request. Other
-    // answers are from something in between, such as the sign-in page of a Wi-Fi
-    // network.
-    let isRedirect = (300..<400).contains(response.status)
-    let isFromServer = response.headers["x-request-id"] != nil && !isRedirect
+    // answers are from something in between, such as a gateway whose server is down.
+    let isFromServer = response.headers["x-request-id"] != nil && !(300..<400).contains(response.status)
     guard (200..<300).contains(response.status) else {
       let nowMs = await line.run { $0.core.serverClock.nowMs }
       return .failed(
         isFromServer
           ? .http(response.status, serverCode: json?["error"]?.object?["code"]?.string) : .transport(.connection),
         retryAfterMs: RetryPolicy.retryAfterMs(response.headers["retry-after"], nowMs: nowMs),
-        isRedirect: isRedirect)
+        isFromElsewhere: !isFromServer)
     }
-    guard let json, let id = json["install_id"]?.string, !id.isEmpty else {
-      return .failed(isFromServer ? .other : .transport(.connection), retryAfterMs: nil)
-    }
+    guard isFromServer else { return .failed(.transport(.connection), retryAfterMs: nil, isFromElsewhere: true) }
+    guard let json, let id = json["install_id"]?.string, !id.isEmpty else { return .failed(.other, retryAfterMs: nil) }
     return .registered(AdtoInstall(json), id: id)
   }
 }

@@ -161,21 +161,37 @@ final class InstallRetryTests: XCTestCase {
     }
   }
 
-  /// The sign-in page of a Wi-Fi network also answers with 200.
+  /// The page of something in between also answers with 200, and could even name an
+  /// install.
   func testAnAnswerThatIsNotFromTheServerCountsAsNoConnection() async {
-    for status in [200, 403, 404, 503] {
+    let page = "<html>sign in</html>"
+    for (status, body) in [(200, page), (200, #"{"install_id":"i"}"#), (403, page), (404, page), (503, page)] {
       let h = Harness()
       h.server.tellsTime = false
-      set([.json("<html>sign in</html>", status: status)], h)
+      set([.json(body, status: status)], h)
       await h.open()
-      await h.advance(1_000)
-      XCTAssertEqual(h.server.installs.count, 2, "\(status)")
+      await h.advance(29_999)
+      XCTAssertEqual(h.server.installs.count, 1, "\(status): no second request")
       XCTAssertEqual(h.savedInstall?["last_error"], .string("connection"), "\(status)")
       h.server.tellsTime = true
       set([Self.ok], h)
-      await h.advance(30_000)
+      await h.advance(1)
       XCTAssertEqual(h.savedInstall?["status"], .string("tracked"), "\(status)")
     }
+  }
+
+  /// Or every phone would ask a server that is down at once.
+  func testAnAnswerFromElsewhereLeavesTheNextTryToTheTimer() async {
+    let h = Harness()
+    h.server.tellsTime = false
+    set([.json("bad gateway", status: 502)], h)
+    await h.open()
+    for _ in 0..<60 {
+      await h.advance(31_000)
+      await h.becameActive()
+    }
+    // After 30 seconds, 2, 5, 10 and 10 minutes.
+    XCTAssertEqual(h.server.installs.count, 6)
   }
 
   /// Whoever sends it, it is a network that leads somewhere else.
@@ -189,6 +205,7 @@ final class InstallRetryTests: XCTestCase {
         await h.advance(29_999)
         XCTAssertEqual(h.server.installs.count, 1, "\(status): no second request")
         XCTAssertEqual(h.savedInstall?["last_error"], .string("connection"), "\(status)")
+        h.server.tellsTime = true
         set([Self.ok], h)
         await h.advance(1)
         XCTAssertEqual(h.server.installs.count, 2, "\(status)")
