@@ -73,7 +73,7 @@ final class EventSenderTests: XCTestCase {
     _ = h.device.hold(.deviceID)
     h.adto.trackEvent("a")
     _ = h.call { await $0.flush() }
-    await h.advance(2_999)
+    await h.advance(1_499)
     XCTAssertNil(body(h))
     await h.advance(1)
     XCTAssertNotNil(body(h))

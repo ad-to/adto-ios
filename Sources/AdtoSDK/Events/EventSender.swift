@@ -1,6 +1,6 @@
 extension Core {
   /// How long a batch waits for the device id, and then goes without.
-  static let deviceIDWaitMs: Int64 = 3_000
+  static let deviceIDWaitMs: Int64 = 1_500
 
   /// Sends one batch of the queue, for the consent generation in which it was
   /// taken from it.
