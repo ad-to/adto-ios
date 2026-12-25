@@ -223,7 +223,7 @@ final class ApiClientTests: XCTestCase {
       // Lets other threads in between the step on the line and the start.
       for _ in 0..<5 { await Task.yield() }
       let begins = seen.withLock { seen in
-        guard permit?.begin() ?? true else {
+        guard permit?.begin(withdraw: {}) ?? true else {
           seen.refused += 1
           return false
         }

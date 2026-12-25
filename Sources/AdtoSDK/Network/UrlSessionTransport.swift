@@ -32,22 +32,40 @@ final class UrlSessionTransport: HttpTransport {
   /// The requests that are on their way, and what has come back of each. The
   /// system tells the session's delegate, on one thread.
   private final class Exchanges: NSObject, URLSessionDataDelegate {
+    /// Nil: it was stopped before it left the phone.
+    typealias Reply = Answer<Result<HttpResponse?, TransportException>>
+
     private struct Exchange {
-      let answer: Answer<Result<HttpResponse, TransportException>>
+      let answer: Reply
       var response: HTTPURLResponse?
       var body = Data()
     }
 
     private let running = Locked([Int: Exchange]())
 
-    func add(_ task: URLSessionTask, _ answer: Answer<Result<HttpResponse, TransportException>>) {
+    func add(_ task: URLSessionTask, _ answer: Reply) {
       running.withLock { $0[task.taskIdentifier] = Exchange(answer: answer) }
     }
 
     @discardableResult
-    func remove(_ task: URLSessionTask) -> (answer: Answer<Result<HttpResponse, TransportException>>, HttpResponse?)? {
+    func remove(_ task: URLSessionTask) -> (answer: Reply, HttpResponse?)? {
       running.withLock { $0.removeValue(forKey: task.taskIdentifier) }
         .map { exchange in (exchange.answer, exchange.response.map { HttpResponse($0, body: exchange.body) }) }
+    }
+
+    /// Stops a request that is still waiting for its connection. One whose body is
+    /// on its way, or whose answer has begun, is left alone: the server can have
+    /// counted it. A request without a body has nothing to go by but its answer.
+    func withdraw(_ task: URLSessionTask) {
+      let answer: Reply? = running.withLock { running in
+        guard let exchange = running[task.taskIdentifier], exchange.response == nil, task.countOfBytesSent == 0
+        else { return nil }
+        running[task.taskIdentifier] = nil
+        return exchange.answer
+      }
+      guard let answer else { return }
+      answer.give(.success(nil))
+      task.cancel()
     }
 
     private func refuseLargeAnswer(_ task: URLSessionTask) {
@@ -134,7 +152,7 @@ final class UrlSessionTransport: HttpTransport {
     // This limit starts again with every byte. The timer below is for all of it.
     urlRequest.timeoutInterval = TimeInterval(max(request.timeoutMs, 1)) / 1000
 
-    let answer = Answer<Result<HttpResponse, TransportException>>()
+    let answer = Exchanges.Reply()
     let task = session.dataTask(with: urlRequest)
     exchanges.add(task, answer)
 
@@ -143,8 +161,9 @@ final class UrlSessionTransport: HttpTransport {
       task.cancel()
       throw .cancelled
     }
-    // Nothing may come between these two lines.
-    guard permit?.begin() ?? true else {
+    // Nothing may come between these two steps. A task that was stopped between
+    // them does not start.
+    guard permit?.begin(withdraw: { [exchanges] in exchanges.withdraw(task) }) ?? true else {
       exchanges.remove(task)
       task.cancel()
       return nil
