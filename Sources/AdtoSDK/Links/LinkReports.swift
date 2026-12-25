@@ -22,9 +22,3 @@ protocol LinkReports: AnyObject {
   /// nobody waits for it.
   func resolution(of name: LinkName, timeoutMs: Int64, generation: Int) -> Job<AdtoLinkResolution?>
 }
-
-/// Until the reports are built: tells the server nothing and asks it nothing.
-final class NoLinkReports: LinkReports {
-  func report(_ link: NamedLink, generation: Int) {}
-  func resolution(of name: LinkName, timeoutMs: Int64, generation: Int) -> Job<AdtoLinkResolution?> { { nil } }
-}

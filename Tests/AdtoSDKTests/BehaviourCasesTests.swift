@@ -6,45 +6,15 @@ import XCTest
 /// Runs `Tests/BehaviourCases/behaviour-cases.json`, what every AdTo SDK must do,
 /// against this one.
 final class BehaviourCasesTests: XCTestCase {
-  /// A part of the SDK that is not built yet.
-  private enum Part { case links }
-
-  /// The cases that can't pass yet, and what is missing. They run all the same:
-  /// one that passes has to leave this list, and one that fails without being
-  /// here is a mistake in the SDK.
-  private static let waiting: [String: [Part]] = [
-    "clock-refused-link": [.links],
-    "consent-config-off-then-yes": [.links],
-    "consent-no-then-yes": [.links],
-    "early-initial-link": [.links],
-    "early-link": [.links],
-    "event-names-the-last-open": [.links],
-    "link-delivered-in-order": [.links],
-    "link-expires-after-60-seconds": [.links],
-    "link-inside-the-app": [.links],
-    "link-launch-delivered-twice": [.links],
-    "link-newest-waits": [.links],
-    "link-parked-before-consent": [.links],
-    "link-read-by-the-app": [.links],
-    "link-same-url-again": [.links],
-    "link-slow-details": [.links],
-    "link-waits-for-first-listener": [.links],
-  ]
-
-  /// Cases of the list above that pass with the stand-in for the reports of links:
-  /// all that they need from the rest is there.
-  private static let passWithStandIns: Set<String> = [
-    "clock-refused-link", "consent-config-off-then-yes", "consent-no-then-yes",
-    "early-initial-link", "early-link",
-    "link-delivered-in-order", "link-expires-after-60-seconds", "link-inside-the-app", "link-launch-delivered-twice",
-    "link-newest-waits", "link-parked-before-consent", "link-read-by-the-app", "link-same-url-again",
-    "link-slow-details", "link-waits-for-first-listener",
-  ]
+  /// The cases that can't pass yet, and which part of the SDK is missing for each. They
+  /// run all the same: one that passes has to leave this list, and one that fails without
+  /// being here is a mistake in the SDK.
+  private static let waiting: [String: String] = [:]
 
   func testEveryCaseForThisPhone() async throws {
     let file = try BehaviourFile.read()
     let cases = file.cases.filter { $0.platforms.contains("ios") }
-    let unknown = Set(Self.waiting.keys).union(Self.passWithStandIns).subtracting(cases.map(\.id))
+    let unknown = Set(Self.waiting.keys).subtracting(cases.map(\.id))
     XCTAssertEqual(unknown, [], "there is no such case")
     for behaviourCase in cases {
       let id = behaviourCase.id
@@ -53,10 +23,6 @@ final class BehaviourCasesTests: XCTestCase {
         XCTAssertNotNil(failure, "\(id) passes: take it off the list. It was waiting for \(missing)")
       } else if let failure {
         XCTFail("\(id): \(failure)")
-      }
-      if Self.passWithStandIns.contains(id) {
-        let failure = try await self.failure(of: behaviourCase, in: file, .installAndStandIns)
-        XCTAssertNil(failure, "\(id) with a stand-in")
       }
     }
     print(
