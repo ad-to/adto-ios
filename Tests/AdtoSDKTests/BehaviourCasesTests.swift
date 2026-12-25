@@ -7,34 +7,30 @@ import XCTest
 /// against this one.
 final class BehaviourCasesTests: XCTestCase {
   /// A part of the SDK that is not built yet.
-  private enum Part { case install, links, events }
+  private enum Part { case links, events }
 
   /// The cases that can't pass yet, and what is missing. They run all the same:
   /// one that passes has to leave this list, and one that fails without being
   /// here is a mistake in the SDK.
   private static let waiting: [String: [Part]] = [
-    "background-first-start": [.install, .events],
-    "background-start-installed": [.install, .events],
-    "background-start-then-closed": [.install, .events],
+    "background-first-start": [.events],
+    "background-start-installed": [.events],
+    "background-start-then-closed": [.events],
     "clock-learned": [.events],
     "clock-refused-batch": [.events],
     "clock-refused-link": [.links],
     "clock-small-gap": [.events],
-    "consent-config-off-then-yes": [.install, .links, .events],
-    "consent-no-choice": [.install],
+    "consent-config-off-then-yes": [.links, .events],
     "consent-no-clears-and-lasts": [.events],
-    "consent-no-during-backoff": [.install],
-    "consent-no-during-registration": [.install],
     "consent-no-not-saved": [.events],
     "consent-no-then-yes": [.links, .events],
-    "consent-no-while-batch-waits": [.install, .events],
+    "consent-no-while-batch-waits": [.events],
     "consent-unreadable-logout": [.events],
-    "consent-unreadable-yes": [.install, .events],
-    "early-calls-same-turn": [.install, .events],
-    "early-events": [.install, .events],
-    "early-initial-link": [.install, .links],
-    "early-link": [.install, .links],
-    "early-slow-settings": [.install],
+    "consent-unreadable-yes": [.events],
+    "early-calls-same-turn": [.events],
+    "early-events": [.events],
+    "early-initial-link": [.links],
+    "early-link": [.links],
     "event-503-kept-400-dropped": [.events],
     "event-amount-not-a-number": [.events],
     "event-during-a-batch": [.events],
@@ -43,24 +39,15 @@ final class BehaviourCasesTests: XCTestCase {
     "event-resend": [.events],
     "event-seven-days": [.events],
     "event-twenty-at-once": [.events],
-    "event-waits-for-the-install": [.install, .events],
+    "event-waits-for-the-install": [.events],
     "identify-before-consent": [.events],
     "identify-gender": [.events],
     "identify-logout": [.events],
     "identify-logout-not-awaited": [.events],
     "identify-repeat": [.events],
     "identify-unknown-method": [.events],
-    "install-13-days-tried-again": [.install],
-    "install-400-next-launch": [.install],
-    "install-app-closed": [.install],
-    "install-given-up-after-14-days": [.install],
-    "install-lost-across-a-no": [.install, .events],
-    "install-lost-by-server": [.install, .events],
-    "install-offline-foreground": [.install],
-    "install-offline-retry": [.install],
-    "install-once": [.install],
-    "install-refused-keeps-waiting": [.install],
-    "install-retry-after": [.install],
+    "install-lost-across-a-no": [.events],
+    "install-lost-by-server": [.events],
     "link-delivered-in-order": [.links],
     "link-expires-after-60-seconds": [.links],
     "link-inside-the-app": [.links],
@@ -71,19 +58,17 @@ final class BehaviourCasesTests: XCTestCase {
     "link-same-url-again": [.links],
     "link-slow-details": [.links],
     "link-waits-for-first-listener": [.links],
-    "ping-not-taken": [.install],
-    "ping-once-a-day": [.install],
-    "ping-server-day": [.install],
   ]
 
-  /// Cases of the list above that pass with the small stand-ins of `StandIns`:
-  /// all that they need from consent, the state, the queue and the start is there.
+  /// Cases of the list above that pass with the small stand-ins of `StandIns` for
+  /// the parts that are missing: all that they need from the rest is there.
   private static let passWithStandIns: Set<String> = [
-    "clock-learned", "clock-refused-batch", "clock-small-gap", "consent-no-clears-and-lasts", "consent-no-not-saved",
-    "consent-no-while-batch-waits", "consent-unreadable-logout", "early-calls-same-turn", "early-slow-settings",
-    "event-503-kept-400-dropped", "event-during-a-batch", "event-no-and-yes-during-a-batch", "event-resend",
-    "event-seven-days", "event-twenty-at-once", "event-waits-for-the-install", "identify-logout",
-    "identify-logout-not-awaited", "install-lost-across-a-no",
+    "background-first-start", "background-start-installed", "background-start-then-closed", "clock-learned",
+    "clock-refused-batch", "clock-small-gap", "consent-no-clears-and-lasts", "consent-no-not-saved",
+    "consent-no-while-batch-waits", "consent-unreadable-logout", "consent-unreadable-yes", "early-calls-same-turn",
+    "early-events", "event-503-kept-400-dropped", "event-during-a-batch", "event-no-and-yes-during-a-batch",
+    "event-resend", "event-seven-days", "event-twenty-at-once", "event-waits-for-the-install", "identify-logout",
+    "identify-logout-not-awaited", "install-lost-across-a-no", "install-lost-by-server",
   ]
 
   func testEveryCaseForThisPhone() async throws {
@@ -100,7 +85,7 @@ final class BehaviourCasesTests: XCTestCase {
         XCTFail("\(id): \(failure)")
       }
       if Self.passWithStandIns.contains(id) {
-        let failure = try await self.failure(of: behaviourCase, in: file, .standIns)
+        let failure = try await self.failure(of: behaviourCase, in: file, .installAndStandIns)
         XCTAssertNil(failure, "\(id) with stand-ins")
       }
     }
