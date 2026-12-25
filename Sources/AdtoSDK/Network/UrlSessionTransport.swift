@@ -4,7 +4,11 @@ import Foundation
 /// cookies, no cache, no passwords. A redirect is an answer like any other and
 /// is not followed.
 final class UrlSessionTransport: HttpTransport {
+  /// No answer of the server comes near this. More would fill the app's memory.
+  static let maxAnswerBytes = 8 * 1024 * 1024
+
   private let session: URLSession
+  private let exchanges = Exchanges()
 
   init() {
     let configuration = URLSessionConfiguration.ephemeral
@@ -17,7 +21,7 @@ final class UrlSessionTransport: HttpTransport {
     configuration.waitsForConnectivity = false
     // The system would add the list of the user's languages.
     configuration.httpAdditionalHeaders = ["Accept-Language": "*"]
-    session = URLSession(configuration: configuration)
+    session = URLSession(configuration: configuration, delegate: exchanges, delegateQueue: nil)
   }
 
   deinit {
@@ -25,12 +29,65 @@ final class UrlSessionTransport: HttpTransport {
     session.finishTasksAndInvalidate()
   }
 
-  /// Everything that the system would do by itself after an answer.
-  private final class OneAnswer: NSObject, URLSessionTaskDelegate {
-    private let answer: Answer<Result<HttpResponse, TransportException>>
+  /// The requests that are on their way, and what has come back of each. The
+  /// system tells the session's delegate, on one thread.
+  private final class Exchanges: NSObject, URLSessionDataDelegate {
+    private struct Exchange {
+      let answer: Answer<Result<HttpResponse, TransportException>>
+      var response: HTTPURLResponse?
+      var body = Data()
+    }
 
-    init(_ answer: Answer<Result<HttpResponse, TransportException>>) {
-      self.answer = answer
+    private let running = Locked([Int: Exchange]())
+
+    func add(_ task: URLSessionTask, _ answer: Answer<Result<HttpResponse, TransportException>>) {
+      running.withLock { $0[task.taskIdentifier] = Exchange(answer: answer) }
+    }
+
+    @discardableResult
+    func remove(_ task: URLSessionTask) -> (answer: Answer<Result<HttpResponse, TransportException>>, HttpResponse?)? {
+      running.withLock { $0.removeValue(forKey: task.taskIdentifier) }
+        .map { exchange in (exchange.answer, exchange.response.map { HttpResponse($0, body: exchange.body) }) }
+    }
+
+    private func refuseLargeAnswer(_ task: URLSessionTask) {
+      remove(task)?.answer.give(.failure(TransportException(kind: .connection, text: "the answer is too large")))
+    }
+
+    func urlSession(
+      _ session: URLSession, dataTask task: URLSessionDataTask, didReceive response: URLResponse,
+      completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
+      // -1 when the server does not say it.
+      if response.expectedContentLength > maxAnswerBytes {
+        refuseLargeAnswer(task)
+        return completionHandler(.cancel)
+      }
+      running.withLock { $0[task.taskIdentifier]?.response = response as? HTTPURLResponse }
+      completionHandler(.allow)
+    }
+
+    /// Unpacked already, so a small answer that unpacks to a large one counts as
+    /// large.
+    func urlSession(_ session: URLSession, dataTask task: URLSessionDataTask, didReceive data: Data) {
+      let size = running.withLock { running in
+        running[task.taskIdentifier]?.body.append(data)
+        return running[task.taskIdentifier]?.body.count ?? 0
+      }
+      if size > maxAnswerBytes {
+        refuseLargeAnswer(task)
+        task.cancel()
+      }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+      guard let (answer, response) = remove(task) else { return }
+      if let error {
+        answer.give(.failure(TransportException(error)))
+      } else {
+        answer.give(
+          response.map { .success($0) } ?? .failure(TransportException(kind: .connection, text: "no answer")))
+      }
     }
 
     func urlSession(
@@ -60,7 +117,7 @@ final class UrlSessionTransport: HttpTransport {
         return completionHandler(.performDefaultHandling, nil)
       }
       if let refusal = challenge.failureResponse as? HTTPURLResponse {
-        answer.give(.success(HttpResponse(refusal, body: Data())))
+        remove(task)?.answer.give(.success(HttpResponse(refusal, body: Data())))
       }
       completionHandler(.cancelAuthenticationChallenge, nil)
     }
@@ -78,23 +135,17 @@ final class UrlSessionTransport: HttpTransport {
     urlRequest.timeoutInterval = TimeInterval(max(request.timeoutMs, 1)) / 1000
 
     let answer = Answer<Result<HttpResponse, TransportException>>()
-    let task = session.dataTask(with: urlRequest) { body, response, error in
-      if let response = response as? HTTPURLResponse, error == nil {
-        answer.give(.success(HttpResponse(response, body: body ?? Data())))
-      } else {
-        answer.give(
-          .failure(error.map(TransportException.init) ?? TransportException(kind: .connection, text: "no answer")))
-      }
-    }
-
-    task.delegate = OneAnswer(answer)
+    let task = session.dataTask(with: urlRequest)
+    exchanges.add(task, answer)
 
     if Task.isCancelled {
+      exchanges.remove(task)
       task.cancel()
       throw .cancelled
     }
     // Nothing may come between these two lines.
     guard permit?.begin() ?? true else {
+      exchanges.remove(task)
       task.cancel()
       return nil
     }

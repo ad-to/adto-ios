@@ -57,6 +57,30 @@ final class UrlSessionTransportTests: XCTestCase {
     XCTAssertEqual(server.requests.map(\.line), ["GET /a"])
   }
 
+  /// The rest of a page that is far too large is not read into memory.
+  func testAnAnswerThatIsTooLarge() async throws {
+    let limit = UrlSessionTransport.maxAnswerBytes
+    let most = String(repeating: "x", count: limit)
+    let replies: [LocalServer.Reply] = [
+      .http("200 OK", [], most),
+      .http("200 OK", [], most + "x"),
+      // Doesn't say how long it is.
+      .bytes("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + most + "x"),
+      .http("200 OK", [], "small"),
+    ]
+    let server = try await LocalServer { _, number in replies[number - 1] }
+    let transport = UrlSessionTransport()
+    var sizes: [Int?] = []
+    for _ in replies {
+      let result = await outcome(request("\(server.url)/a"), transport)
+      sizes.append(try? result.get()?.body.count)
+      if case .failure(let error) = result {
+        XCTAssertEqual(error, TransportException(kind: .connection, text: "the answer is too large"))
+      }
+    }
+    XCTAssertEqual(sizes, [limit, nil, nil, 5])
+  }
+
   // MARK: - 401
 
   func testARefusalKeepsItsBody() async throws {
@@ -180,11 +204,11 @@ final class UrlSessionTransportTests: XCTestCase {
 
   func testACancelledRequestEndsAtOnce() async throws {
     let server = try await LocalServer { _, _ in .silence }
-    let sent = Task { [url = server.url] in await failure(request("\(url)/a")) }
+    let sent = Task { [url = server.url] in await failure(request("\(url)/a", timeoutMs: 60_000)) }
     try await until { server.requests.count == 1 }
     let began = SystemClock().monoMs()
     sent.cancel()
-    let error = await sent.value
+    let error = try await limited { await sent.value }
     XCTAssertEqual(error, .cancelled)
     XCTAssertLessThan(SystemClock().monoMs() - began, 3_000)
     try await until { server.closed == 1 }
@@ -203,7 +227,7 @@ final class UrlSessionTransportTests: XCTestCase {
       }
     }
     sent.cancel()
-    let error = await sent.value
+    let error = try await limited { await sent.value }
     XCTAssertEqual(error, .cancelled)
     XCTAssertTrue(permit.begin(), "it was not used")
     XCTAssertEqual(server.connections, 0)
@@ -229,11 +253,26 @@ private func request(
     body: body.map { Data($0.utf8) }, timeoutMs: timeoutMs)
 }
 
-private func failure(_ request: HttpRequest) async -> TransportException? {
-  do {
-    _ = try await UrlSessionTransport().send(request, permit: nil)
-    return nil
-  } catch {
-    return error
+/// `.failure` with "no end" when the transport gives no answer at all.
+private func outcome(
+  _ request: HttpRequest, _ transport: UrlSessionTransport
+) async -> Result<HttpResponse?, TransportException> {
+  let sent = Task {
+    do throws(TransportException) {
+      return Result<HttpResponse?, TransportException>.success(try await transport.send(request, permit: nil))
+    } catch {
+      return .failure(error)
+    }
   }
+  return await withTaskCancellationHandler {
+    (try? await limited(seconds: 20) { await sent.value })
+      ?? .failure(TransportException(kind: .connection, text: "no end"))
+  } onCancel: {
+    sent.cancel()
+  }
+}
+
+private func failure(_ request: HttpRequest) async -> TransportException? {
+  if case .failure(let error) = await outcome(request, UrlSessionTransport()) { return error }
+  return nil
 }
