@@ -24,7 +24,10 @@ final class Core {
   /// In every event of this process.
   let sessionID = UUID().uuidString.lowercased()
   private var startErrors: [String] = []
-  private(set) var hasShownScreen = false
+  /// When the user saw the app for the first time in this process, by
+  /// `Clock.monoMs`.
+  private(set) var screenShownAtMs: Int64?
+  var hasShownScreen: Bool { screenShownAtMs != nil }
 
   init(line: AdtoLine, wiring: Wiring) {
     self.line = line
@@ -59,7 +62,7 @@ final class Core {
   /// The user sees the app for the first time in this process.
   func screenShown() {
     guard config != nil, !hasShownScreen else { return }
-    hasShownScreen = true
+    screenShownAtMs = seams.clock.monoMs()
     // The app can have started in the background before the phone was unlocked.
     readChoiceAgain()
     guard isEnabled else { return slots.links.linksReady() }

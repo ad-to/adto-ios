@@ -58,7 +58,11 @@ final class BehaviourCasesTests: XCTestCase {
   /// Cases of the list above that pass with the small stand-ins of `StandIns`:
   /// all that they need from consent, the state, the events and the start is there.
   private static let passWithStandIns: Set<String> = [
-    "consent-no-while-batch-waits", "early-calls-same-turn", "early-slow-settings", "event-waits-for-the-install",
+    "clock-refused-link", "consent-no-then-yes", "consent-no-while-batch-waits", "early-calls-same-turn",
+    "early-initial-link", "early-link", "early-slow-settings", "event-waits-for-the-install",
+    "link-delivered-in-order", "link-expires-after-60-seconds", "link-inside-the-app", "link-launch-delivered-twice",
+    "link-newest-waits", "link-parked-before-consent", "link-read-by-the-app", "link-same-url-again",
+    "link-slow-details", "link-waits-for-first-listener",
   ]
 
   func testEveryCaseForThisPhone() async throws {

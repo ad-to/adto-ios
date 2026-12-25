@@ -207,6 +207,12 @@ public final class Adto: Sendable {
   #endif
 
   /// The link that started the app, or nil.
+  ///
+  /// An app that calls `receive(connectionOptions)` gets nil at once when there is
+  /// none. Without that call, as in SwiftUI, it takes up to 1.5 seconds after the
+  /// first screen, or 2.5 when the SDK still waits for the account's settings.
+  /// Otherwise this does not return in a process that never shows a screen, unless
+  /// the caller's task is cancelled; then it is nil.
   public func getInitialLink() async -> AdtoLinkClick? {
     guard isStarted else { return nil }
     return await answer(from: line) { $0.core.slots.links.initialLink($1) }
@@ -214,6 +220,9 @@ public final class Adto: Sendable {
 
   /// A link the user tapped inside the app: counted as an open, not as a click.
   /// Nil if it is not an AdTo link.
+  ///
+  /// Before the first screen it waits for that. In a process that never shows one it
+  /// does not return, unless the caller's task is cancelled; then it is nil.
   public func handleUrl(_ url: URL) async -> AdtoLinkClick? {
     guard isStarted else { return nil }
     let url = url.absoluteString

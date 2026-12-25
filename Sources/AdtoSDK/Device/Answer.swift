@@ -15,20 +15,24 @@ final class Answer<Value: Sendable>: Sendable {
     state.withLock { if case .given = $0 { true } else { false } }
   }
 
-  func give(_ value: Value?) {
-    let waiter: CheckedContinuation<Value?, Never>? = state.withLock { state in
+  /// - Returns: whether this is the one that counts. False when somebody was
+  ///   faster, such as a caller that was cancelled.
+  @discardableResult
+  func give(_ value: Value?) -> Bool {
+    let (isFirst, waiter): (Bool, CheckedContinuation<Value?, Never>?) = state.withLock { state in
       switch state {
       case .open:
         state = .given(value)
-        return nil
+        return (true, nil)
       case .waiting(let waiter):
         state = .given(value)
-        return waiter
+        return (true, waiter)
       case .given:
-        return nil
+        return (false, nil)
       }
     }
     waiter?.resume(returning: value)
+    return isFirst
   }
 
   /// Waits for the answer. For one caller only.

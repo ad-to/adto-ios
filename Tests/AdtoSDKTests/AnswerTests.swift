@@ -12,6 +12,19 @@ final class AnswerTests: XCTestCase {
     XCTAssertEqual(value, 1)
   }
 
+  func testOnlyTheFirstAnswerIsToldThatItCounts() async {
+    let early = Answer<Int>()
+    XCTAssertTrue(early.give(nil))
+    XCTAssertFalse(early.give(1))
+    // The same when somebody waits already.
+    let results = Locked([Bool]())
+    let value = await firstAnswer { (answer: Answer<Int>) in
+      results.withLock { $0 = [answer.give(1), answer.give(nil)] }
+    }
+    XCTAssertEqual(value, 1)
+    XCTAssertEqual(results.withLock { $0 }, [true, false])
+  }
+
   func testABlockingReadRunsOffTheMainThread() async {
     let wasMain = await offMain { Thread.isMainThread }
     XCTAssertEqual(wasMain, false)

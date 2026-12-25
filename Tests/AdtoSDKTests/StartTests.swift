@@ -113,7 +113,9 @@ final class StartTests: XCTestCase {
 
   private func slowInstall(_ hold: Hold) -> Wiring {
     Wiring { core in
-      Slots(install: SlowInstall(hold), links: StandInLinks(core), telemetry: Telemetry(core))
+      Slots(
+        install: SlowInstall(hold), links: LinkPipeline(core, reports: StandInLinkReports(core)),
+        telemetry: Telemetry(core))
     }
   }
 
@@ -180,6 +182,19 @@ final class StartTests: XCTestCase {
     for _ in 0..<3 { await h.sceneActive() }
     XCTAssertEqual(log.entries, ["on screen", "linksReady"])
     XCTAssertEqual(h.server.requests(to: "/api/v1/sdk-config").count, 1)
+  }
+
+  func testTheTimeOfTheFirstScreenStays() async {
+    await h.start()
+    await h.advance(1_000)
+    let before = await h.core { $0.screenShownAtMs }
+    XCTAssertNil(before)
+    let shownAtMs = h.time.monoMs()
+    await h.sceneActive()
+    await h.advance(1_000)
+    await h.sceneActive()
+    let after = await h.core { $0.screenShownAtMs }
+    XCTAssertEqual(after, shownAtMs)
   }
 
   func testWithCollectionOffOnlyLinksStart() async {
