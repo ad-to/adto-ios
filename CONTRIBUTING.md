@@ -65,7 +65,8 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
 - **Names on the phone never change:** the folder `adto`, the `.adto_*` files and the Keychain
   service `app.adto.sdk` with its entries. All AdTo SDKs use them. A renamed one counts existing
   users as new installs. The mark `ADTO_SDK` in the environment of the process stays too: the
-  second SDK in an app finds it and does not start.
+  second SDK in an app finds it and does not start. Two copies of this SDK in one app, linked into
+  two frameworks, have the same name, so the mark does not tell them apart.
 - **State belongs to the line.** `Core` and what is behind it run on `AdtoLine` only, one command
   after the other, and no command waits. What waits is a job (`Core.start`): it holds no state and
   comes back with `line.run`.
