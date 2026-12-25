@@ -75,6 +75,10 @@ For Flutter and React Native there are finished SDKs:
 - The privacy manifest is part of the package. The SDK does not link AdSupport or
   AppTrackingTransparency.
 
+## Sample app
+
+[Example](Example/README.md) is an app with a button for each call of the SDK. It needs your own SDK key.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

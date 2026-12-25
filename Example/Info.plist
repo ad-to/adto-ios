@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>AdtoEnvironment</key>
+	<string>$(ADTO_ENVIRONMENT)</string>
+	<key>AdtoLinkHost</key>
+	<string>$(ADTO_LINK_HOST)</string>
+	<key>AdtoSdkKey</key>
+	<string>$(ADTO_SDK_KEY)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(ADTO_URL_SCHEME)</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
