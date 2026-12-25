@@ -4,9 +4,10 @@ final class ServerLinkReports: LinkReports {
   static let readLimitMs: Int64 = 1_500
 
   private unowned let core: Core
-  /// The opens that the server has not refused, by arrival number. The last one is the
-  /// newest, which events name. Number 0 is the one from before.
-  private var opens: [(number: Int, open: LastOpen?)] = []
+  /// The opens that events could still name, by arrival number: the newest one, which they
+  /// name now, and those that would follow if the server refuses it. Number 0 is the one
+  /// from before.
+  private(set) var opens: [(number: Int, open: LastOpen?)] = []
   /// The consent generation of `opens`. A no forgets them.
   private var opensGeneration: Int?
 
@@ -99,11 +100,14 @@ final class ServerLinkReports: LinkReports {
         },
         origin: .sdk(generation: generation))
       let response = try? await ApiClient(line).send(call)
-      guard let response, response.status != 200 else { return }
-      line.seams.log.debug("The server did not take the open of a link (HTTP \(response.status))")
+      if let response, response.status != 200 {
+        line.seams.log.debug("The server did not take the open of a link (HTTP \(response.status))")
+      }
       // A page of something in between says nothing about the link.
-      guard [404, 410].contains(response.status), response.headers["x-request-id"] != nil else { return }
-      await line.run { $0.core.linkReports?.refused(number: number, generation: generation) }
+      let isRefused = response.map { [404, 410].contains($0.status) && $0.headers["x-request-id"] != nil } ?? false
+      await line.run {
+        $0.core.linkReports?.answered(number: number, isRefused: isRefused, generation: generation)
+      }
     }
   }
 
@@ -119,12 +123,12 @@ final class ServerLinkReports: LinkReports {
     saveNewest()
   }
 
-  /// The link is not live, so it opened nothing that counts, and the open before it
-  /// stands again.
-  private func refused(number: Int, generation: Int) {
+  /// A refused link is not live, so it opened nothing that counts, and the open before it
+  /// stands again. Any other end is final: no refusal can bring back an older open.
+  private func answered(number: Int, isRefused: Bool, generation: Int) {
     guard core.canSend(generation) else { return }
-    opens.removeAll { $0.number == number }
-    saveNewest()
+    opens.removeAll { isRefused ? $0.number == number : $0.number < number }
+    if isRefused { saveNewest() }
   }
 
   private func saveNewest() {
@@ -153,7 +157,7 @@ extension ApiCall {
 
 extension Core {
   /// For jobs, which can't hold it.
-  fileprivate var linkReports: ServerLinkReports? {
+  var linkReports: ServerLinkReports? {
     (slots.links as? LinkPipeline)?.reports as? ServerLinkReports
   }
 
