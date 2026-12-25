@@ -2,8 +2,8 @@
 
 // An SDK key (adto_pub_…) from the dashboard, never the account key.
 ADTO_SDK_KEY =
-// The host of your links, without https://, such as yourname.adto.app
-ADTO_LINK_HOST =
+// The host of your links as the dashboard shows it, without https://
+ADTO_LINK_HOST = yourname.example.com
 // test or live: diagnostics() then checks that the key belongs to it.
 ADTO_ENVIRONMENT = test
 // For a real iPhone: the ID of your Apple team.

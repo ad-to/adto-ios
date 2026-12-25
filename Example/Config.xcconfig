@@ -2,7 +2,8 @@
 // which git ignores: see README.md.
 
 ADTO_SDK_KEY =
-ADTO_LINK_HOST =
+// A placeholder: nobody has links there.
+ADTO_LINK_HOST = yourname.example.com
 ADTO_ENVIRONMENT =
 ADTO_URL_SCHEME = adtosdktest
 PRODUCT_BUNDLE_IDENTIFIER = app.adto.sdktest

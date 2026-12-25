@@ -129,6 +129,13 @@ final class Sample {
     }
   }
 
+  /// The link that started the app. `linkClicks` gives it too, so an app needs only one of them.
+  func showInitialLink() {
+    run("getInitialLink") {
+      await self.adto.getInitialLink().map(Describe.click) ?? ["No link started the app"]
+    }
+  }
+
   /// A link that the user taps inside the app.
   func handleLink() {
     run("handleUrl") {

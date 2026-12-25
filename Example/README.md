@@ -16,7 +16,7 @@ install, the links that opened the app and where they lead, and errors, each wit
    | Setting | What it is |
    |---|---|
    | `ADTO_SDK_KEY` | An SDK key (`adto_pub_…`) from Settings, SDK keys. Never the account key. |
-   | `ADTO_LINK_HOST` | The host of your links, such as `yourname.adto.app`. |
+   | `ADTO_LINK_HOST` | The host of your links, as the dashboard shows it and without `https://`. |
    | `ADTO_ENVIRONMENT` | `test` or `live`, whichever the key is of. |
    | `DEVELOPMENT_TEAM` | The ID of your Apple team, for a real iPhone. |
    | `PRODUCT_BUNDLE_IDENTIFIER`, `ADTO_URL_SCHEME` | Only for another app than the one above. |

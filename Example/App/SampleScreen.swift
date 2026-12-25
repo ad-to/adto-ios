@@ -49,6 +49,7 @@ struct SampleScreen: View {
         row {
           Button("Create link", action: sample.createLink)
           Button("Referral link", action: sample.createReferralLink)
+          Button("Initial link", action: sample.showInitialLink)
         }
         row {
           Button("Resolve", action: sample.resolveLink)
