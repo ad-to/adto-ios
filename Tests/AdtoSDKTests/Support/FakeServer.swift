@@ -12,6 +12,8 @@ final class FakeServer: Sendable {
     /// Names in lower case.
     var headers: [String: String]
     var body: Json?
+    /// The same as it was sent.
+    var bytes: Data?
     /// On the phone's clock.
     var sentAtMs: Int64
 
@@ -133,6 +135,7 @@ final class FakeServer: Sendable {
     }
     if let canned { return canned }
     if request.path == "/api/v1/app-installs" { return .wire("install-verdict-organic") }
+    if request.path == "/api/v1/sdk-config" { return .wire("sdk-config") }
     if request.path.hasPrefix("/api/v1/resolve/") { return .wire("resolution") }
     return Reply()
   }
@@ -169,7 +172,7 @@ struct FakeTransport: HttpTransport {
       path: "/" + (parts?.pathSegments ?? []).joined(separator: "/"),
       query: Dictionary(parts?.queryPairs.map { ($0.key, $0.value) } ?? []) { _, last in last },
       headers: Dictionary(request.headers.map { ($0.name.lowercased(), $0.value) }) { _, last in last },
-      body: request.body.flatMap { Json($0) },
+      body: request.body.flatMap { Json($0) }, bytes: request.body,
       sentAtMs: server.time.wallMs())
 
     await server.startHold(seen.path)?.wait()

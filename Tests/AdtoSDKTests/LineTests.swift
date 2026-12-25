@@ -39,8 +39,14 @@ final class LineTests: XCTestCase {
     let callsEach = 1_250
     let log = SlotLog()
     let time = FakeTime()
+    // With settings on the disk a yes starts everything in the same command.
+    let disk = FakeDisk()
+    var settings = SdkSettingsStore(files: disk)
+    settings.load(owner: SdkSettingsStore.owner(of: Harness.config))
+    settings.save(SdkSettings(), nowMs: time.wallMs())
     let seams = Seams(
-      clock: time, scheduler: time, jobs: SystemJobs(), transport: NoTransport(), files: FakeDisk(),
+      clock: time, scheduler: time, jobs: SystemJobs(),
+      transport: FakeTransport(server: FakeServer(time: time), process: FakeProcess()), files: disk,
       device: FakeDevice(), log: FakeLog())
     let consent = Locked([(generation: Int, enabled: Bool)]())
     let line = AdtoLine(seams: seams, wiring: log.wiring)

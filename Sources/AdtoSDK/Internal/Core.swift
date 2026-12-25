@@ -8,6 +8,8 @@ final class Core {
   unowned let line: AdtoLine
   let seams: Seams
   private(set) var slots = Slots()
+  let serverClock: ServerClock
+  private(set) lazy var serverSettings = ServerSettings(core: self)
 
   /// Nil until the app has started the SDK.
   private(set) var config: AdtoConfig?
@@ -17,6 +19,7 @@ final class Core {
   init(line: AdtoLine, wiring: Wiring) {
     self.line = line
     seams = line.seams
+    serverClock = ServerClock(clock: line.seams.clock)
     slots = wiring.slots(self)
   }
 
@@ -26,6 +29,7 @@ final class Core {
   func start(_ config: AdtoConfig) {
     self.config = config
     seams.log.setDebug(config.debugLogging)
+    serverSettings.load(config)
   }
 
   /// A problem of the start that the app should know about.
@@ -37,14 +41,28 @@ final class Core {
   func screenShown() {
     guard config != nil, !hasShownScreen else { return }
     hasShownScreen = true
-    if isEnabled { collectionOn(.screen) }
-    slots.links.linksReady()
+    guard isEnabled else { return slots.links.linksReady() }
+    collectWithSettings(.screen) { $0.slots.links.linksReady() }
   }
 
   /// The app came back to the screen.
   func foreground() {
     guard hasShownScreen else { return }
     slots.install.foreground()
+  }
+
+  /// The settings come first, so that what the account chose holds from the
+  /// first report on. A no while this waits stops it, and a yes after that no
+  /// starts it again by itself. `next` runs in any case.
+  ///
+  /// Meanwhile `isEnabled` is already true, and links, events and `foreground`
+  /// already come in. A slot starts to report at `collectionOn`, not before.
+  private func collectWithSettings(_ cause: CollectionCause, then next: @escaping @Sendable (Core) -> Void = { _ in }) {
+    let generation = generation
+    serverSettings.refresh { core in
+      if core.canSend(generation) { core.collectionOn(cause) }
+      next(core)
+    }
   }
 
   private func collectionOn(_ cause: CollectionCause) {
@@ -81,7 +99,7 @@ final class Core {
     let wasEnabled = isEnabled
     if isDenied { discardReportsThrough = linkArrivals }
     choice = true
-    if !wasEnabled, hasShownScreen { collectionOn(.yes) }
+    if !wasEnabled, hasShownScreen { collectWithSettings(.yes) }
     return .success(())
   }
 

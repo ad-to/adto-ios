@@ -129,3 +129,15 @@ struct Seams: Sendable {
   var device: any DeviceAccess
   var log: any Logger
 }
+
+extension Seams {
+  /// What a read of the phone answers, or nil when it takes longer than
+  /// `limitMs`. The read itself is not stopped.
+  func within<Value: Sendable>(_ limitMs: Int64, _ read: @escaping Job<Value?>) async -> Value? {
+    let answer = Answer<Value>()
+    let limit = scheduler.after(limitMs) { answer.give(nil) }
+    jobs.start { answer.give(await read()) }
+    defer { limit.cancel() }
+    return await answer.value()
+  }
+}

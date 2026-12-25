@@ -4,8 +4,10 @@ import Foundation
 public struct AdtoError: Error, Sendable, Equatable {
   /// Not an enum, because a later version can have more of them: a `switch` over
   /// it needs a `default`.
-  public struct Kind: Sendable, Hashable {
+  public struct Kind: Sendable, Hashable, CustomStringConvertible {
     let name: String
+
+    public var description: String { name }
 
     /// The server refused the call. `statusCode` and usually `code` say more.
     public static let api = Kind(name: "api")

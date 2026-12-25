@@ -131,9 +131,11 @@ AdtoSDK AdtoEnvironment: conforms to Swift.SendableMetatype
 AdtoSDK AdtoEnvironment: enum AdtoEnvironment
 AdtoSDK AdtoError.Kind.api: static let api: AdtoError.Kind
 AdtoSDK AdtoError.Kind.configuration: static let configuration: AdtoError.Kind
+AdtoSDK AdtoError.Kind.description: var description: String { get }
 AdtoSDK AdtoError.Kind.linkResolution: static let linkResolution: AdtoError.Kind
 AdtoSDK AdtoError.Kind.network: static let network: AdtoError.Kind
 AdtoSDK AdtoError.Kind.unknown: static let unknown: AdtoError.Kind
+AdtoSDK AdtoError.Kind: conforms to Swift.CustomStringConvertible
 AdtoSDK AdtoError.Kind: conforms to Swift.Equatable
 AdtoSDK AdtoError.Kind: conforms to Swift.Hashable
 AdtoSDK AdtoError.Kind: conforms to Swift.Sendable
