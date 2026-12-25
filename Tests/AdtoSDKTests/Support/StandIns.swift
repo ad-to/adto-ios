@@ -47,7 +47,7 @@ final class StandInInstall: InstallSlot {
     return { isRegistered }
   }
   func retry(force: Bool) {}
-  func recover() {}
+  func recover(_ refusedID: String) {}
   func beforeEvents(generation: Int) -> Job<Void> {
     guard isTrying else { return {} }
     let answer = Answer<Void>()

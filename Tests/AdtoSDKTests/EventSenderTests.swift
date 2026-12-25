@@ -184,7 +184,7 @@ final class EventSenderTests: XCTestCase {
     let wiring = Wiring { core in Slots(install: Install(log, core), telemetry: StandInTelemetry(core)) }
     for (reply, id, expected) in [
       (FakeServer.Reply.json("{}"), nil as String?, ["wait", "retry true"]), (.json("{}"), "i", ["wait"]),
-      (.json(#"{"action":"reregister"}"#), "i", ["wait", "recover"]),
+      (.json(#"{"action":"reregister"}"#), "i", ["wait", "recover i"]),
       // One or the other: the server names no install that the batch did not name.
       (.json(#"{"action":"reregister"}"#), nil, ["wait", "retry true"]),
       (.error(400, "bad"), nil, ["wait"]), (.fails(.connection), nil, ["wait"]),
@@ -198,6 +198,31 @@ final class EventSenderTests: XCTestCase {
       _ = h.call { await $0.flush() }
       await h.settle()
       XCTAssertEqual(log.entries, expected, "\(reply) \(id ?? "-")")
+    }
+  }
+
+  /// The install can get a new id while a batch with the old one is on its way.
+  /// The part must see that the answer is about the old one.
+  func testTheInstallHearsWhichIdWasRefused() async {
+    let log = SlotLog()
+    for (sent, now, expected) in [
+      ("old" as String?, "new" as String?, ["recover old"]), ("old", nil, ["recover old"]), (nil, "new", []),
+      (nil, nil, ["retry true"]),
+    ] {
+      let h = Harness(
+        wiring: Wiring { core in Slots(install: Install(log, core), telemetry: StandInTelemetry(core)) })
+      await h.open()
+      await h.core { $0.state.setInstallID(sent) }
+      h.server.reply(to: Self.events, .json(#"{"action":"reregister"}"#))
+      let answer = h.server.holdAnswers(to: Self.events)
+      h.adto.trackEvent("a")
+      _ = h.call { await $0.flush() }
+      await h.settle()
+      log.empty()
+      await h.core { $0.state.setInstallID(now) }
+      answer.release()
+      await h.settle()
+      XCTAssertEqual(log.entries, expected, "\(sent ?? "-"), then \(now ?? "-")")
     }
   }
 
@@ -230,7 +255,7 @@ final class EventSenderTests: XCTestCase {
     var registeredThisProcess: Bool { false }
     func registeredBefore() -> Job<Bool> { { true } }
     func retry(force: Bool) { log.add("retry \(force)") }
-    func recover() { log.add("recover") }
+    func recover(_ refusedID: String) { log.add("recover \(refusedID)") }
     func beforeEvents(generation: Int) -> Job<Void> {
       log.add("wait")
       return {}

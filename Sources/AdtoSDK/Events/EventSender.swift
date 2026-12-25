@@ -14,23 +14,29 @@ extension Core {
       await install?()
       let id = await line.run { $0.core.device.deviceID(generation: generation) }
       let deviceID = await line.seams.within(Self.deviceIDWaitMs, id)
+      let sentInstallID = Locked(String?.none)
       let call = ApiCall(
         method: .post, path: "/api/v1/events",
         body: { core in
-          [
+          let installID = core.installID
+          sentInstallID.withLock { $0 = installID }
+          return [
             "device_id": Json(deviceID),
-            "install_id": Json(core.installID),
+            "install_id": Json(installID),
             "events": .array(events.map { .object(core.serverClock.eventToSend($0)) }),
           ]
         },
         // The queue sends them again, on the time that a refusal has told.
         origin: .sdk(generation: generation), isSentAgain: false)
       guard let response = try? await ApiClient(line).send(call) else { return .keep }
-      return await line.run { $0.core.batchEnded(response, generation: generation) }
+      let installID = sentInstallID.withLock { $0 }
+      return await line.run { $0.core.batchEnded(response, installID: installID, generation: generation) }
     }
   }
 
-  private func batchEnded(_ response: HttpResponse, generation: Int) -> BatchOutcome {
+  /// - Parameter sentID: the install that the batch named. There can be another one
+  ///   by now.
+  private func batchEnded(_ response: HttpResponse, installID sentID: String?, generation: Int) -> BatchOutcome {
     guard (200..<300).contains(response.status) else {
       guard RetryPolicy.dropsEvents(status: response.status) else { return .keep }
       seams.log.debug("The server refused a batch of events for good (HTTP \(response.status))")
@@ -43,11 +49,11 @@ extension Core {
       seams.log.debug("The server refused \(refused.count) events of a batch")
     }
     guard isCollecting else { return .accepted }
-    if installID == nil {
+    if let sentID {
+      if answer?["action"]?.string == "reregister" { slots.install.recover(sentID) }
+    } else if installID == nil {
       // The connection works, so a failed install can be tried again.
       slots.install.retry(force: true)
-    } else if answer?["action"]?.string == "reregister" {
-      slots.install.recover()
     }
     return .accepted
   }

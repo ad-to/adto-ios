@@ -30,7 +30,7 @@ private final class RecordingInstall: InstallSlot {
   var registeredThisProcess: Bool { false }
   func registeredBefore() -> Job<Bool> { { false } }
   func retry(force: Bool) {}
-  func recover() {}
+  func recover(_ refusedID: String) {}
   func beforeEvents(generation: Int) -> Job<Void> { {} }
 }
 

@@ -401,7 +401,7 @@ private final class SlowInstall: InstallSlot {
     }
   }
   func retry(force: Bool) {}
-  func recover() {}
+  func recover(_ refusedID: String) {}
   func beforeEvents(generation: Int) -> Job<Void> { {} }
 }
 

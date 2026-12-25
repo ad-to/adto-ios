@@ -36,8 +36,9 @@ protocol InstallSlot: AnyObject {
 
   /// Tries again now if a try is due, or in any case with `force`.
   func retry(force: Bool)
-  /// The server no longer knows this install.
-  func recover()
+  /// The server no longer knows the install with this id, which a batch of events
+  /// named. The answer can come late: do nothing when the install no longer has it.
+  func recover(_ refusedID: String)
   /// Ends when events can carry the install id, or when it took too long.
   func beforeEvents(generation: Int) -> Job<Void>
 }
@@ -165,7 +166,7 @@ final class NoInstall: InstallSlot {
   var registeredThisProcess: Bool { false }
   func registeredBefore() -> Job<Bool> { { false } }
   func retry(force: Bool) {}
-  func recover() {}
+  func recover(_ refusedID: String) {}
   func beforeEvents(generation: Int) -> Job<Void> { {} }
 }
 
