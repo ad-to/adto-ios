@@ -85,8 +85,10 @@ public final class Adto: Sendable {
   // MARK: - Consent
 
   /// Turns collection on or off and saves the choice. Throws `AdtoError` if an
-  /// opt-out could not be saved or finished. It also counts when the caller's
-  /// task is cancelled, and never throws `CancellationError`.
+  /// opt-out could not be saved or finished, or if a yes could not delete the
+  /// events from before it. The SDK then tries that answer again by itself when
+  /// the user sees the app the next time. It also counts when the caller's task is
+  /// cancelled, and never throws `CancellationError`.
   public func setEnabled(_ enabled: Bool) async throws {
     try requireStart()
     try await result(on: line) { $0.core.setEnabled(enabled) }.get()
