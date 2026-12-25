@@ -36,6 +36,8 @@ final class Sample {
     guard hasKey else { return }
     adto.initialize(settings.config)
     Task {
+      // Links from handleUrl come here too, with inApp set. An app opens the screen here or with
+      // handleUrl's answer, never with both.
       for await click in adto.linkClicks {
         add(.link, click.inApp ? "Link in the app" : "Link opened the app", Describe.click(click))
       }
