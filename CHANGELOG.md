@@ -12,8 +12,8 @@ All notable changes to adto-ios are listed here. The format is based on
   dependencies.
 - The public API: `Adto.shared` with all its calls and types. Most calls do nothing yet.
 - The choice about collection, saved on the phone and shared with the Flutter SDK. An opt-out also
-  stops a request that is still waiting for its connection. An answer that failed is tried again
-  when the user sees the app the next time.
+  stops a request that is still waiting for its connection. When an answer fails, the SDK tries
+  it again when the user comes back to the running app.
 - The start: with the first screen the SDK reads the account's settings and sends the events that
   wait on the phone. It sends no event for a new install before the user sees the app.
 - Inside the package: signed requests, the correction of a wrong phone clock, the queue of events

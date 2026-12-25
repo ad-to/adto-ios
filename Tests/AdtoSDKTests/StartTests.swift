@@ -135,8 +135,11 @@ final class StartTests: XCTestCase {
     h.disk.failReads(of: .sdkState)
     h.disk.failDeletes(of: .eventQueue)
     await h.start()
-    _ = h.call { try? await $0.setEnabled(true) }
-    await h.settle()
+    let error = await h.core { core -> AdtoError? in
+      if case .failure(let error) = core.setEnabled(true) { return error }
+      return nil
+    }
+    XCTAssertEqual(error?.message, "Could not clear queued events")
     h.disk.failReads(of: .sdkState, false)
     h.disk.failDeletes(of: .eventQueue, false)
     await h.sceneActive()
