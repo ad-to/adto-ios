@@ -279,6 +279,27 @@ final class AttributionTests: XCTestCase {
     XCTAssertEqual(h.saved("install_id"), .string("00000002-0000-4000-8000-000000000000"))
   }
 
+  /// The app was installed again. By the device id the server still knows the install
+  /// from before, and events must not name that one.
+  func testTheIdOfAnEarlierInstallIsNotKeptBeforeTheRegistrationIsOver() async throws {
+    for place in ["no screen yet", "it runs", "it failed"] {
+      let h = Harness()
+      h.saveSettings()
+      h.server.reply(to: Self.path, .wire("attribution"))
+      if place == "it failed" { h.server.reply(to: FakeServer.installs, .error(503, "unavailable")) }
+      let registration = h.server.holdAnswers(to: FakeServer.installs)
+      if place != "it runs" { registration.release() }
+      await h.start()
+      if place != "no screen yet" { await h.sceneActive() }
+      await h.advance(5_000)
+      let install = try await ask(h).value()
+      XCTAssertEqual(install?.installId, Self.answered, "\(place): the app gets the answer")
+      XCTAssertNil(h.saved("install_id"), place)
+      let current = await h.core { $0.installID }
+      XCTAssertNil(current, place)
+    }
+  }
+
   func testAnAnswerWithoutAnIdLeavesNone() async throws {
     for body in [#"{"matched":false}"#, #"{"matched":false,"install_id":""}"#] {
       let h = await later(installID: nil)

@@ -57,9 +57,12 @@ extension Core {
       // Without `matched` an answer about something else would be an organic install.
       guard let json, json["matched"]?.bool != nil else { return .failure(.unreadable(response, failure: failure)) }
       let install = AdtoInstall(json)
-      // Not when there was one and it is gone: the server lost it, and this answer is
-      // from before that.
-      if askedID == nil, installID == nil, let id = install.installId, !id.isEmpty { state.setInstallID(id) }
+      // Only when the registration is over and left none. Before that the answer can be
+      // about an earlier install of this phone, or one that the server has lost since,
+      // and events would name it.
+      if registrar?.isSettled == true, installID == nil, let id = install.installId, !id.isEmpty {
+        state.setInstallID(id)
+      }
       return .success(install)
     case 404:
       // Something in between, such as a gateway whose server is down, knows nothing
