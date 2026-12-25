@@ -234,18 +234,20 @@ final class SdkStateStore {
 
   // MARK: - The rest
 
-  /// Nil forgets them. Does nothing under a no.
+  /// Nil forgets them. When that can't be saved it is noted beside the file, which
+  /// still names the customer. Does nothing under a no.
   ///
   /// - Parameter identifyKey: see `lastIdentify`.
   func setCustomer(_ id: String?, identifyKey: String? = nil) {
     guard !isDenied, (id, identifyKey) != (customerID, lastIdentify) else { return }
     customerID = id
     lastIdentify = identifyKey
-    save()
+    do { try write() } catch { if id == nil { recordLogout() } }
   }
 
-  /// Notes a logout while the choice can't be read, beside the file that is
-  /// left alone. The next read that works does not bring the customer back.
+  /// Notes a logout that the state file doesn't have: it can't be read and is left
+  /// alone, or it can't be written. The next read that works does not bring the
+  /// customer back.
   func recordLogout() {
     isLogoutPending = true
     mayHaveMarker = true

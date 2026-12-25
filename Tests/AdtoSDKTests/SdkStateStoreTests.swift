@@ -202,6 +202,44 @@ final class SdkStateStoreTests: XCTestCase {
     XCTAssertNil(disk[.logout])
   }
 
+  /// The file still names the customer, and the next launch would go on with them.
+  func testALogoutThatCouldNotBeSavedIsNoted() {
+    let store = reopened()
+    store.setCustomer("old", identifyKey: "k")
+    disk.failWrites(of: .sdkState)
+    disk.forgetOperations()
+    store.setCustomer(nil)
+    XCTAssertEqual(disk.operations, [.write(.sdkState), .write(.logout)])
+    store.setCustomer("unsaved")
+    XCTAssertEqual(disk[.logout], "{}", "a new customer who can't be saved either changes nothing")
+    disk.failWrites(of: .sdkState, false)
+    XCTAssertEqual(disk[.sdkState]?.contains("old"), true)
+
+    let next = reopened()
+    XCTAssertNil(next.customerID)
+    XCTAssertNil(next.lastIdentify)
+    XCTAssertEqual(disk[.sdkState]?.contains("old"), false)
+    XCTAssertNil(disk[.logout])
+  }
+
+  func testACustomerAfterALogoutThatCouldNotBeSavedIsKept() {
+    let store = reopened()
+    store.setCustomer("old")
+    disk.failWrites(of: .sdkState)
+    store.setCustomer(nil)
+    disk.failWrites(of: .sdkState, false)
+    store.setCustomer("new")
+    XCTAssertNil(disk[.logout])
+    XCTAssertEqual(reopened().customerID, "new")
+  }
+
+  func testACustomerWhoCannotBeSavedIsNoLogout() {
+    let store = reopened()
+    disk.failWrites(of: .sdkState)
+    store.setCustomer("new")
+    XCTAssertNil(disk[.logout])
+  }
+
   /// Else the next customer would be logged out at the next launch.
   func testAMarkerThatCouldNotBeDeletedIsDeletedAtTheNextWrite() {
     disk[.sdkState] = #"{"customer_id":"old"}"#

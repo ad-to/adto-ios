@@ -481,6 +481,21 @@ final class ConsentStorageTests: XCTestCase {
     XCTAssertFalse(sentEvents.contains("old-customer"))
   }
 
+  func testALogoutThatCannotBeSavedCountsAtTheNextStart() async {
+    h.disk[.sdkState] = Self.savedCustomer
+    await h.open()
+    h.disk.failWrites(of: .sdkState)
+    let logout = h.call { await $0.logout() }
+    await h.settle()
+    XCTAssertTrue(logout.isDone)
+    h.disk.failWrites(of: .sdkState, false)
+    await h.relaunch()
+    await h.open()
+    await track("after")
+    XCTAssertTrue(sentEvents.contains("after"))
+    XCTAssertFalse(sentEvents.contains("old-customer"))
+  }
+
   func testACustomerWhoComesAfterANewAnswerIsKept() async {
     h.disk[.sdkState] = Self.savedCustomer
     h.disk.failReads(of: .sdkState)
