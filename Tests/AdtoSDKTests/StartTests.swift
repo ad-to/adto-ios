@@ -113,7 +113,7 @@ final class StartTests: XCTestCase {
 
   private func slowInstall(_ hold: Hold) -> Wiring {
     Wiring { core in
-      Slots(install: SlowInstall(hold), links: StandInLinks(core), telemetry: StandInTelemetry(core))
+      Slots(install: SlowInstall(hold), links: StandInLinks(core), telemetry: Telemetry(core))
     }
   }
 
@@ -234,7 +234,7 @@ final class StartTests: XCTestCase {
     let claims = CountingClaims()
     h = Harness(
       wiring: Wiring { core in
-        Slots(install: StandInInstall(core), claims: claims.slot(), telemetry: StandInTelemetry(core))
+        Slots(install: StandInInstall(core), claims: claims.slot(), telemetry: Telemetry(core))
       })
     let answer = h.server.holdAnswers(to: "/api/v1/app-installs")
     await h.open()
