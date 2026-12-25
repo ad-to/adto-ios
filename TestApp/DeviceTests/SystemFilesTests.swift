@@ -4,18 +4,18 @@ import XCTest
 
 /// What the SDK leaves in the app: its state folder and its privacy manifest.
 final class SystemFilesTests: XCTestCase {
-  func testTheStateFolder() async throws {
+  func testTheStateFolder() throws {
     let state = StateDirectory.system
     let folder = try XCTUnwrap(state.folder)
     XCTAssertEqual(folder.path, NSHomeDirectory() + "/Library/Application Support/adto")
 
-    try await state.write(Data("{}".utf8), to: .install)
-    let saved = try await state.read(.install)
+    try state.write(Data("{}".utf8), to: .install)
+    let saved = try state.read(.install)
     XCTAssertEqual(saved, Data("{}".utf8))
     let isExcluded = try URL(fileURLWithPath: folder.path)
       .resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
     XCTAssertEqual(isExcluded, true)
-    try await state.delete(.install)
+    try state.delete(.install)
   }
 
   func testThePrivacyManifestIsInTheApp() throws {

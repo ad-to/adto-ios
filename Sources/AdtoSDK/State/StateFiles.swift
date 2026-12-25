@@ -13,17 +13,17 @@ enum StateFile: String, CaseIterable, Sendable {
   case eventQueue = ".adto_event_queue.jsonl"
 }
 
-/// Where the SDK keeps its files. No call blocks its thread. Calls run one
-/// after the other, in the order they were made, and a cancelled task does not
-/// stop them.
+/// Where the SDK keeps its files. Every call blocks its thread for the moment it
+/// takes, and what it did is done when it returns. Only the line calls it, so
+/// two calls never run side by side.
 protocol StateFiles: Sendable {
   /// Nil only when there is no such file. Throws when it can't be read, for
   /// example before the first unlock: it may hold a "no" to collection.
-  func read(_ file: StateFile) async throws -> Data?
+  func read(_ file: StateFile) throws -> Data?
 
   /// Replaces the whole file, or leaves it as it was and throws.
-  func write(_ data: Data, to file: StateFile) async throws
+  func write(_ data: Data, to file: StateFile) throws
 
   /// Fine when there is no such file. Throws when the file is still there.
-  func delete(_ file: StateFile) async throws
+  func delete(_ file: StateFile) throws
 }
