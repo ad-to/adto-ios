@@ -8,6 +8,7 @@ final class FakeProcess: Sendable {
   private let alive = Locked(true)
   var isAlive: Bool { alive.withLock { $0 } }
   func close() { alive.withLock { $0 = false } }
+  let mark = FakeMark()
 
   func seams(
     time: FakeTime, jobs: TestJobs, server: FakeServer, files: any StateFiles, device: FakeDevice, log: FakeLog
@@ -15,7 +16,20 @@ final class FakeProcess: Sendable {
     Seams(
       clock: time, scheduler: ProcessTimers(time: time, process: self), jobs: jobs,
       transport: FakeTransport(server: server, process: self), files: ProcessFiles(files: files, process: self),
-      device: device, log: log)
+      device: device, log: log, mark: mark)
+  }
+}
+
+/// Gone with the process, like the environment.
+final class FakeMark: SDKMark {
+  private let first = Locked(String?.none)
+  var value: String? { first.withLock { $0 } }
+
+  func leave(_ identity: String) -> String {
+    first.withLock { first in
+      first = first ?? identity
+      return first ?? identity
+    }
   }
 }
 
