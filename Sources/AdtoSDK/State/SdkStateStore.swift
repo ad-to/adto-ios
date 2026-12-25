@@ -60,7 +60,7 @@ final class SdkStateStore {
   private(set) var isUnreadable = false
   /// The app said yes over a choice that could not be read. No later read of
   /// the file counts any more.
-  private var isAnswered = false
+  private(set) var isAnswered = false
 
   private(set) var customerID: String?
   /// The values of the last `identify` that was queued, as one text.

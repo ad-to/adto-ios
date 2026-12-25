@@ -676,6 +676,62 @@ final class ConsentStorageTests: XCTestCase {
     }
   }
 
+  func testAYesThatFailedCountsAtTheReturnThatCanDelete() async {
+    for (number, saved) in [Self.savedCustomer, Self.savedNo].enumerated() {
+      if number > 0 { await h.relaunch() }
+      await startLocked(saved)
+      h.disk.failDeletes(of: .eventQueue)
+      let error = await answer(true)
+      XCTAssertEqual(error, "Could not clear queued events")
+      await h.becameActive()
+      let isOff = await isEnabled()
+      XCTAssertFalse(isOff)
+
+      h.disk.failReads(of: .sdkState, false)
+      h.disk.failDeletes(of: .eventQueue, false)
+      await h.becameActive()
+      let isOn = await isEnabled()
+      XCTAssertTrue(isOn)
+      XCTAssertEqual(savedChoice, true)
+      await track("new_event")
+      XCTAssertTrue(sentEvents.contains("new_event"))
+      XCTAssertFalse(sentEvents.contains("old_event"))
+    }
+  }
+
+  func testAYesThatFailedBeforeTheFirstScreenCountsThere() async {
+    leave(Self.savedNo)
+    h.disk.failReads(of: .sdkState)
+    h.disk.failDeletes(of: .eventQueue)
+    await h.start()
+    let error = await answer(true)
+    XCTAssertEqual(error, "Could not clear queued events")
+    h.disk.failReads(of: .sdkState, false)
+    h.disk.failDeletes(of: .eventQueue, false)
+    await h.sceneActive()
+    let isOn = await isEnabled()
+    XCTAssertTrue(isOn)
+    await track("new_event")
+    XCTAssertTrue(sentEvents.contains("new_event"))
+    XCTAssertFalse(sentEvents.contains("old_event"))
+  }
+
+  func testANoAfterAYesThatFailedIsNotUndoneByAReturn() async {
+    await startLocked(Self.savedCustomer)
+    h.disk.failDeletes(of: .eventQueue)
+    var error = await answer(true)
+    XCTAssertEqual(error, "Could not clear queued events")
+    h.disk.failReads(of: .sdkState, false)
+    h.disk.failDeletes(of: .eventQueue, false)
+    error = await answer(false)
+    XCTAssertNil(error)
+    await h.becameActive()
+    let isOff = await isEnabled()
+    XCTAssertFalse(isOff)
+    XCTAssertEqual(savedChoice, false)
+    await assertSilent()
+  }
+
   func testAYesBeforeTheReadDeletesWhatWasStored() async {
     await startLocked(Self.savedCustomer)
     h.disk.failReads(of: .sdkState, false)
@@ -811,21 +867,22 @@ final class ConsentStorageTests: XCTestCase {
     XCTAssertEqual(h.disk.events.map { $0["event_name"] }, [.string("kept")])
   }
 
-  func testAYesIsRefusedUntilTheFolderIsThere() async {
+  func testAYesIsRefusedAndCountsOnceTheFolderIsThere() async {
     h.disk[.sdkState] = #"{"enabled":true,"customer_id":"old"}"#
     loseTheFolder(true)
     await h.open()
-    var error = await answer(true)
+    let error = await answer(true)
     XCTAssertEqual(error, "Could not clear queued events")
-    loseTheFolder(false)
     await h.becameActive()
     let isOff = await isEnabled()
     XCTAssertFalse(isOff)
     XCTAssertEqual(h.server.lines, [])
-    error = await answer(true)
-    XCTAssertNil(error)
+    loseTheFolder(false)
+    await h.becameActive()
     let isOn = await isEnabled()
     XCTAssertTrue(isOn)
+    let customer = await h.core { $0.state.customerID }
+    XCTAssertNil(customer, "the yes counts, not what was saved before it")
   }
 
   func testTheChoiceIsWrittenFirst() async {

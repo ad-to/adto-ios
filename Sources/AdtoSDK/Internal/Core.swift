@@ -72,7 +72,7 @@ final class Core {
     guard hasShownScreen else { return }
     if isCollecting { slots.install.foreground() }
     if unfinishedOptOut != nil { unfinishedOptOut = turnOff() }
-    if readChoiceAgain(), isEnabled { collectWithSettings(.reread) }
+    if let cause = readChoiceAgain(), isEnabled { collectWithSettings(cause) }
     queue.readAgain()
   }
 
@@ -167,19 +167,26 @@ final class Core {
       return unfinishedOptOut.map(Result.failure) ?? .success(())
     }
     if let unfinishedOptOut { return .failure(unfinishedOptOut) }
+    let wasEnabled = isEnabled
+    guard turnOn() else { return .failure(.configuration("Could not clear queued events")) }
+    // Before that nothing is sent. The screen starts it.
+    if !wasEnabled, hasShownScreen { collectWithSettings(.yes) }
+    return .success(())
+  }
+
+  /// - Returns: false when events from before are still on the disk. Then the choice
+  ///   stays unknown, and the next return to the app does this yes again.
+  private func turnOn() -> Bool {
     if state.isUnreadable {
       // The choice may have been a no, so nothing from before this yes is sent.
       // Deleted before the yes is saved: a process that ends in between must not
       // send it at the next start.
       state.answerUnreadable()
-      guard succeeds(queue.clear) else { return .failure(.configuration("Could not clear queued events")) }
+      guard succeeds(queue.clear) else { return false }
     }
-    let wasEnabled = isEnabled
     if isDenied { discardReportsThrough = linkArrivals }
     try? state.save(choice: true)
-    // Before that nothing is sent. The screen starts it.
-    if !wasEnabled, hasShownScreen { collectWithSettings(.yes) }
-    return .success(())
+    return true
   }
 
   /// The order matters. First nothing more can leave the phone. Then the choice
@@ -204,14 +211,16 @@ final class Core {
     return isCleared ? nil : .configuration("Opt-out saved but could not clear queued events")
   }
 
-  /// - Returns: true when the choice could not be read before and now can.
+  /// - Returns: why collection may start now: the choice can be read, or a yes that
+  ///   failed before went through. Nil when nothing changed.
   @discardableResult
-  private func readChoiceAgain() -> Bool {
-    guard state.reload() else { return false }
+  private func readChoiceAgain() -> CollectionCause? {
+    if state.isUnreadable, state.isAnswered { return turnOn() ? .yes : nil }
+    guard state.reload() else { return nil }
     // Links that came while nobody knew are never reported.
     discardReportsThrough = linkArrivals
     if state.choice == false { _ = clearWhatANoLeft() }
-    return true
+    return .reread
   }
 
   /// Deletes what is there although the app said no: the process ended in the
