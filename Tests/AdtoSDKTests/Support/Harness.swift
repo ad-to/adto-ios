@@ -124,8 +124,10 @@ final class Harness {
     fileprivate let answer = Answer<Result<Value, any Error>>()
     var isDone: Bool { answer.isGiven }
 
+    /// Fails after ten seconds: a call that has no answer after `settle` waits
+    /// for something that the test did not give it.
     func value() async throws -> Value {
-      guard let result = await answer.value() else { throw CancellationError() }
+      guard let result = try await limited({ [answer] in await answer.value() }) else { throw CancellationError() }
       return try result.get()
     }
   }
