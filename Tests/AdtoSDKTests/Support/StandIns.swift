@@ -7,7 +7,9 @@ import Foundation
 /// broken rule on the wire.
 extension Wiring {
   static let standIns = Wiring { core in
-    Slots(install: StandInInstall(core), links: StandInLinks(core), telemetry: StandInTelemetry(core))
+    Slots(
+      install: StandInInstall(core), links: LinkPipeline(core, reports: StandInLinkReports(core)),
+      telemetry: StandInTelemetry(core))
   }
 }
 
@@ -59,44 +61,33 @@ final class StandInInstall: InstallSlot {
   }
 }
 
-/// Gives every link to the listeners and reports it as an open.
-final class StandInLinks: LinkSlot {
+/// Tells the server the slug of each link, and asks it where the link leads.
+final class StandInLinkReports: LinkReports {
   private unowned let core: Core
-  private var isReady = false
-  private var early: [LinkArrival] = []
   init(_ core: Core) { self.core = core }
 
-  func arrive(_ link: LinkArrival) {
-    guard isReady else { return early.append(link) }
-    let slug = URL(string: link.url)?.lastPathComponent ?? ""
-    core.line.linkListeners.send(
-      AdtoLinkClick(
-        originalUrl: link.url, slug: slug, username: "u", receivedAt: IsoTime.date(ms: link.receivedAtMs),
-        inApp: link.source == .inApp))
-    guard core.isEnabled, link.number > core.discardReportsThrough else { return }
-    let generation = core.generation
-    core.start { line in
-      let call = ApiCall(
-        method: .post, path: "/api/v1/app-opens", body: { _ in ["slug": .string(slug)] },
-        origin: .sdk(generation: generation))
-      _ = try? await ApiClient(line).send(call)
+  func report(_ link: NamedLink, generation: Int) {
+    let arrival = link.arrival
+    core.state.setLastOpen(LastOpen(slug: link.name.slug, openedAtMs: arrival.receivedAtMs))
+    for path in arrival.source == .inApp ? ["app-opens"] : ["clicks", "app-opens"] {
+      core.start { line in
+        let call = ApiCall(
+          method: .post, path: "/api/v1/\(path)", body: { _ in ["slug": .string(link.name.slug)] },
+          origin: .sdk(generation: generation))
+        _ = try? await ApiClient(line).send(call)
+      }
     }
   }
 
-  func handleUrl(_ link: LinkArrival, _ answer: Answer<AdtoLinkClick>) {
-    arrive(link)
-    answer.give(nil)
+  func resolution(of name: LinkName, timeoutMs: Int64, generation: Int) -> Job<AdtoLinkResolution?> {
+    let line = core.line
+    return {
+      let call = ApiCall(
+        method: .get, path: "/api/v1/resolve/\(name.username)/\(name.slug)", origin: .sdk(generation: generation),
+        timeoutMs: timeoutMs, isSigned: false)
+      return try? await ApiClient(line).model(call, failure: "Failed", AdtoLinkResolution.init)
+    }
   }
-  func sceneConnected() {}
-  func linksReady() {
-    isReady = true
-    for link in early { arrive(link) }
-    early = []
-  }
-  func collectionOn(_ cause: CollectionCause) {}
-  func collectionOff() {}
-  func listenerAdded(_ id: Listeners<AdtoLinkClick>.ID) {}
-  func initialLink(_ answer: Answer<AdtoLinkClick>) { answer.give(nil) }
 }
 
 /// Queues what the app reports.

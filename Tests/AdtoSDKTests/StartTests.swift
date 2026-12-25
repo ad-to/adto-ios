@@ -114,7 +114,7 @@ final class StartTests: XCTestCase {
   private func slowInstall(_ hold: Hold) -> Wiring {
     Wiring { core in
       Slots(
-        install: SlowInstall(hold), links: StandInLinks(core),
+        install: SlowInstall(hold), links: LinkPipeline(core, reports: StandInLinkReports(core)),
         telemetry: StandInTelemetry(core))
     }
   }

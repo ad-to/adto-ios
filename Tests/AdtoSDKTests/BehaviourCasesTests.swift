@@ -84,6 +84,10 @@ final class BehaviourCasesTests: XCTestCase {
     "event-503-kept-400-dropped", "event-during-a-batch", "event-no-and-yes-during-a-batch", "event-resend",
     "event-seven-days", "event-twenty-at-once", "event-waits-for-the-install", "identify-logout",
     "identify-logout-not-awaited", "install-lost-across-a-no",
+    "clock-refused-link", "consent-no-then-yes", "early-initial-link", "early-link",
+    "link-delivered-in-order", "link-expires-after-60-seconds", "link-inside-the-app", "link-launch-delivered-twice",
+    "link-newest-waits", "link-parked-before-consent", "link-read-by-the-app", "link-same-url-again",
+    "link-slow-details", "link-waits-for-first-listener",
   ]
 
   func testEveryCaseForThisPhone() async throws {
