@@ -112,7 +112,9 @@ public final class Adto: Sendable {
 
   // MARK: - Customer and events
 
-  /// Names the signed-in customer. A repeat with the same values sends nothing.
+  /// Names the signed-in customer. A repeat with the same values sends nothing. Only
+  /// the first one after `setEnabled(true)` turned collection on is sent once more: the
+  /// one from before can be too old by then, or an opt-out deleted it.
   public func identify(
     customerId: String, name: String? = nil, email: String? = nil, phone: String? = nil,
     gender: AdtoGender? = nil, signInMethod: AdtoSignInMethod? = nil
