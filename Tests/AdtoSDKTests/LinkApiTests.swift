@@ -8,6 +8,9 @@ final class LinkApiTests: XCTestCase {
   private static let links = "/api/v1/links"
   private static let referrals = "/api/v1/referral-links"
 
+  /// What says that this app makes the link.
+  private static let thisApp = #""package_name":"app.adto.harness","platform":"ios""#
+
   private var h: Harness!
 
   override func setUp() async throws {
@@ -74,7 +77,7 @@ final class LinkApiTests: XCTestCase {
         "android_deep_link_path":"products/43","ios_redirect_url":"https://example.com/ios",
         "android_redirect_url":"https://example.com/android","fallback_url":"https://example.com/web",
         "og_title":"Title","og_description":"Text","og_image_url":"https://example.com/i.png","label":"l",
-        "campaign":"c","adgroup":"a","creative":"v",
+        "campaign":"c","adgroup":"a","creative":"v","package_name":"app.adto.harness","platform":"ios",
         "metadata":{"screen":"sale","n":3,"price":9.5,"tags":["a",null,null],"in":{"deep":true},
         "day":"2026-12-25T12:00:00.000Z","null":null}}
         """#))
@@ -92,14 +95,18 @@ final class LinkApiTests: XCTestCase {
     _ = try await create(empty)
     XCTAssertEqual(
       h.server.requests.map(\.body),
-      [Json(#"{"slug":"spring"}"#), Json(#"{"label":"","metadata":{},"slug":"summer"}"#)]
+      [
+        Json("{\"slug\":\"spring\",\(Self.thisApp)}"),
+        Json("{\"label\":\"\",\"metadata\":{},\"slug\":\"summer\",\(Self.thisApp)}"),
+      ]
     )
   }
 
   func testAReferralLinkThatIsNewOrWasThereBefore() async throws {
     await h.start()
     for (status, campaign, body) in [
-      (201, nil, #"{"customer_id":"alice"}"#), (200, "c", #"{"campaign":"c","customer_id":"alice"}"#),
+      (201, nil, #"{"customer_id":"alice",\#(Self.thisApp)}"#),
+      (200, "c", #"{"campaign":"c","customer_id":"alice",\#(Self.thisApp)}"#),
     ] {
       h.server.forgetRequests()
       h.server.reply(to: Self.referrals, .json(FakeServer.Reply.wire("link").body, status: status))
@@ -109,6 +116,27 @@ final class LinkApiTests: XCTestCase {
       XCTAssertEqual(link.slug, "spring")
       XCTAssertEqual(h.server.lines, ["POST /api/v1/referral-links"])
       XCTAssertEqual(h.server.requests.first?.body, Json(body))
+    }
+  }
+
+  func testANewLinkDoesNotNameTheAppWhenThePhoneDoesNotTellIt() async throws {
+    for (path, call) in Self.calls.prefix(2) {
+      for isSlow in [false, true] {
+        try await setUp()
+        await h.start()
+        if isSlow { _ = h.device.hold(.appInfo) } else { h.device.values.appInfo?.bundleID = nil }
+        let running = h.call(call)
+        await h.settle()
+        if isSlow {
+          await h.advance(1_499)
+          XCTAssertEqual(h.server.lines, [], path)
+          await h.advance(1)
+        }
+        XCTAssertTrue(running.isDone)
+        try await running.value()
+        let body = path == Self.links ? #"{"slug":"spring"}"# : #"{"customer_id":"alice"}"#
+        XCTAssertEqual(h.server.requests.map(\.body), [Json(body)], "slow: \(isSlow)")
+      }
     }
   }
 
@@ -136,6 +164,8 @@ final class LinkApiTests: XCTestCase {
         let error = await error(call)
         XCTAssertNil(error, "\(path) \(start)")
         XCTAssertEqual(h.server.requests.map(\.path), [path], start)
+        let app = h.server.requests.first?.body?.object?["package_name"]
+        XCTAssertEqual(app, path.contains("resolve") ? nil : .string("app.adto.harness"), start)
       }
     }
   }
@@ -267,7 +297,7 @@ final class LinkApiTests: XCTestCase {
   private func size(_ metadata: [String: AdtoValue]) -> Int? {
     var request = AdtoLinkRequest(slug: "s")
     request.metadata = metadata
-    return LinkBody.json(request).map { Json.object($0).data.count }
+    return LinkBody.json(request, bundleID: "app.example").map { Json.object($0).data.count }
   }
 
   func testALinkThatIsTooLargeIsAnErrorAndNotSent() async {
@@ -287,7 +317,7 @@ final class LinkApiTests: XCTestCase {
 
   /// Up to the last byte that the server takes.
   func testTheLimitIsThatOfTheWholeRequest() {
-    let around = #"{"slug":"s","metadata":{"t":""}}"#.utf8.count
+    let around = #"{"slug":"s","metadata":{"t":""},"package_name":"app.example","platform":"ios"}"#.utf8.count
     let room = LinkBody.maxBytes - around
     XCTAssertEqual(size(["t": .string(String(repeating: "a", count: room))]), LinkBody.maxBytes)
     XCTAssertNil(size(["t": .string(String(repeating: "a", count: room + 1))]))
@@ -313,15 +343,15 @@ final class LinkApiTests: XCTestCase {
     var request = AdtoLinkRequest(slug: "s")
     let count = LinkBody.maxBytes / 27
     request.metadata = ["days": .array(Array(repeating: .date(IsoTime.date(ms: 0)), count: count - 10))]
-    XCTAssertNoThrow(try LinkBody.copy(request))
+    XCTAssertNoThrow(try LinkBody.copy(request, bundleID: nil))
     request.metadata = ["days": .array(Array(repeating: .date(IsoTime.date(ms: 0)), count: count + 1))]
-    XCTAssertThrowsError(try LinkBody.copy(request))
+    XCTAssertThrowsError(try LinkBody.copy(request, bundleID: nil))
 
     let half = String(repeating: "a", count: LinkBody.maxBytes / 2)
     request.metadata = ["text": .string(half)]
-    XCTAssertNoThrow(try LinkBody.copy(request))
+    XCTAssertNoThrow(try LinkBody.copy(request, bundleID: nil))
     request.ogDescription = half
-    XCTAssertThrowsError(try LinkBody.copy(request))
+    XCTAssertThrowsError(try LinkBody.copy(request, bundleID: nil))
   }
 
   func testDataThatIsNestedTooDeepIsAnErrorAndNotCut() {

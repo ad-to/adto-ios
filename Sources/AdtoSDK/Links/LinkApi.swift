@@ -2,6 +2,9 @@
 /// consent and no screen. Errors go to the app and not to the log: the server's text
 /// can quote what the app sent.
 final class LinkApi: LinkApiSlot {
+  /// How long a new link waits for the app's bundle id, and then goes without.
+  static let readLimitMs: Int64 = 1_500
+
   private unowned let core: Core
 
   init(_ core: Core) {
@@ -10,42 +13,55 @@ final class LinkApi: LinkApiSlot {
 
   func createLink(_ request: AdtoLinkRequest, _ reply: Reply<AdtoLink>) {
     let failure = "Failed to create link"
-    answer(reply, failure: failure) { client throws(AdtoError) in
-      guard let body = LinkBody.json(request) else {
+    answer(reply, failure: failure) { line throws(AdtoError) in
+      guard let body = LinkBody.json(request, bundleID: await Self.bundleID(line)) else {
         throw .configuration("\(failure): its data is too large or nested too deep")
       }
       let call = ApiCall(method: .post, path: "/api/v1/links", body: { _ in body }, origin: .app)
-      return try await client.model(call, accepts: [201], failure: failure) { AdtoLink($0) }
+      return try await ApiClient(line).model(call, accepts: [201], failure: failure) { AdtoLink($0) }
     }
   }
 
   func createReferralLink(customerID: String, campaign: String?, _ reply: Reply<AdtoLink>) {
     let failure = "Failed to create the referral link"
-    answer(reply, failure: failure) { client throws(AdtoError) in
-      let call = ApiCall(
-        method: .post, path: "/api/v1/referral-links",
-        body: { _ in ["customer_id": .string(customerID), "campaign": Json(campaign)] }, origin: .app)
+    answer(reply, failure: failure) { line throws(AdtoError) in
+      let bundleID = await Self.bundleID(line)
+      let body: JsonObject = [
+        "customer_id": .string(customerID), "campaign": Json(campaign), "package_name": Json(bundleID),
+        "platform": Json(bundleID.map { _ in "ios" }),
+      ]
+      let call = ApiCall(method: .post, path: "/api/v1/referral-links", body: { _ in body }, origin: .app)
       // 200: the customer had this link already.
-      return try await client.model(call, accepts: [200, 201], failure: failure) { AdtoLink($0) }
+      return try await ApiClient(line).model(call, accepts: [200, 201], failure: failure) { AdtoLink($0) }
     }
   }
 
   func resolveLink(username: String, slug: String, _ reply: Reply<AdtoLinkResolution>) {
     let failure = "Failed to resolve link"
-    answer(reply, failure: failure) { client throws(AdtoError) in
+    answer(reply, failure: failure) { line throws(AdtoError) in
       let call = ApiCall.resolve(LinkName(username: username, slug: slug), origin: .app)
-      return try await client.model(call, failure: failure) { AdtoLinkResolution($0) }
+      return try await ApiClient(line).model(call, failure: failure) { AdtoLinkResolution($0) }
     }
+  }
+
+  /// With it the server gives a new link to this app. Without it, an account with several
+  /// apps gets the link for its oldest one. An `app_id` in the request wins. Nil when the
+  /// phone does not tell it in time.
+  ///
+  /// Not from `DeviceValues`, whose reads end with a no: this call needs no consent.
+  private static func bundleID(_ line: AdtoLine) async -> String? {
+    let device = line.seams.device
+    return await line.seams.within(readLimitMs) { await device.appInfo()?.bundleID }
   }
 
   /// Every way through `work` answers.
   private func answer<Value: Sendable>(
     _ reply: Reply<Value>, failure: String,
-    _ work: @escaping @Sendable (ApiClient) async throws(AdtoError) -> Value?
+    _ work: @escaping @Sendable (AdtoLine) async throws(AdtoError) -> Value?
   ) {
     core.start { line in
       do throws(AdtoError) {
-        guard let value = try await work(ApiClient(line)) else { throw .unknown(failure) }
+        guard let value = try await work(line) else { throw .unknown(failure) }
         reply.give(.success(value))
       } catch {
         reply.give(.failure(error))
@@ -68,14 +84,15 @@ struct LinkBody {
   /// to end at the limit, not after it.
   private var bytes = 0
 
+  /// - Parameter bundleID: that of the app that makes the link.
   /// - Returns: nil when it is too large. A link never loses a part of its data for that.
-  static func json(_ request: AdtoLinkRequest) -> JsonObject? {
-    guard let body = try? copy(request) else { return nil }
+  static func json(_ request: AdtoLinkRequest, bundleID: String?) -> JsonObject? {
+    guard let body = try? copy(request, bundleID: bundleID) else { return nil }
     return Json.object(body).data.count <= maxBytes ? body : nil
   }
 
   /// Throws as soon as the text would be too large for sure, before any is made.
-  static func copy(_ request: AdtoLinkRequest) throws -> JsonObject {
+  static func copy(_ request: AdtoLinkRequest, bundleID: String?) throws -> JsonObject {
     var body: JsonObject = [
       "slug": .string(request.slug),
       "target": Json(request.target),
@@ -92,6 +109,8 @@ struct LinkBody {
       "campaign": Json(request.campaign),
       "adgroup": Json(request.adgroup),
       "creative": Json(request.creative),
+      "package_name": Json(bundleID),
+      "platform": Json(bundleID.map { _ in "ios" }),
     ]
     var data = LinkBody()
     for (key, value) in body.pairs { try data.count(key.utf8.count + 3 + (value.string?.utf8.count ?? 0) + 2) }
