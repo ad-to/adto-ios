@@ -50,6 +50,29 @@ final class ApiClientTests: XCTestCase {
     XCTAssertEqual(request.line, "POST /api/v1/links")
   }
 
+  /// The server makes the signature from the bytes that arrive, so they must be
+  /// the ones that were signed: the same keys in the same order, once.
+  func testTheSignedBytesAreTheSentOnes() async throws {
+    let h = Harness()
+    h.server.aheadMs = 3 * 3_600_000
+    h.server.answer { [server = h.server] _ in server.requests.count == 1 ? .error(401, "stale_timestamp") : nil }
+    await h.start()
+    let body: JsonObject = [
+      "z": .string("é 🎁 / \"\n"), "a": .double(0.1), "list": .array([.null, .int(1)]),
+      "more": .object(["b": .bool(true), "a": .int(2)]),
+    ]
+    let call = json(h, ApiCall(method: .post, path: "/api/v1/links", body: body, origin: .app))
+    await h.settle()
+    _ = try await call.value()
+    XCTAssertEqual(h.server.requests.count, 2, "and once more on the server's time")
+    for request in h.server.requests {
+      XCTAssertEqual(request.bytes, Json.object(body).data)
+      let time = try XCTUnwrap(request.signedAt)
+      let signature = Signature.headers(apiKey: Harness.config.apiKey, body: request.bytes, timeMs: time * 1_000)
+      XCTAssertEqual(request.headers["x-adto-signature"], signature.last?.value)
+    }
+  }
+
   /// Anyone may read where a link leads, so nothing says who asks.
   func testAnUnsignedCall() async throws {
     let h = Harness()
@@ -60,17 +83,50 @@ final class ApiClientTests: XCTestCase {
     XCTAssertEqual(h.server.requests.first?.headers, ["user-agent": SDKVersion.identity])
   }
 
+  /// An answer with the server's id is AdTo's. One without is from something in
+  /// between.
+  func testAnAnswerThatCannotBeRead() async {
+    let h = Harness()
+    h.server.reply(to: "/api/v1/links", .json("<html>Sign in to the Wi-Fi</html>", status: 201))
+    await h.start()
+    let call = Self.link
+    func error() async -> AdtoError? {
+      let client = ApiClient(h.line)
+      let sent = h.call { _ in try await client.model(call, accepts: [201], failure: "Failed") { AdtoLink($0) } }
+      await h.settle()
+      do {
+        _ = try await sent.value()
+        return nil
+      } catch {
+        return error as? AdtoError
+      }
+    }
+    var unreadable = await error()
+    XCTAssertEqual(
+      unreadable,
+      AdtoError(type: .unknown, message: "Failed: the answer could not be read", statusCode: 201, requestId: "r-1"))
+    // JSON, but no link.
+    h.server.reply(to: "/api/v1/links", .json("{}", status: 201))
+    unreadable = await error()
+    XCTAssertEqual(unreadable?.type, .unknown)
+    XCTAssertEqual(unreadable?.requestId, "r-2")
+
+    h.server.tellsTime = false
+    for body in ["<html>Sign in to the Wi-Fi</html>", "[]", ""] {
+      h.server.reply(to: "/api/v1/links", .json(body, status: 201))
+      unreadable = await error()
+      XCTAssertEqual(unreadable, .network("Failed: the answer is not from AdTo"), body)
+    }
+  }
+
   func testAnAnswerWithoutABody() async throws {
     let h = Harness()
-    h.server.reply(to: "/api/v1/links", .json(""), .json("<html>Sign in to the Wi-Fi</html>"))
+    h.server.reply(to: "/api/v1/links", .json(""))
     await h.start()
     let call = json(h, Self.link)
     await h.settle()
     let answer = try await call.value()
     XCTAssertEqual(answer, .null)
-    let page = await error(h, Self.link)
-    XCTAssertEqual(page?.type, .unknown)
-    XCTAssertEqual(page?.message, "Failed to create link: the answer could not be read")
   }
 
   // MARK: - Consent
@@ -106,6 +162,62 @@ final class ApiClientTests: XCTestCase {
     XCTAssertEqual(h.server.lines, [])
     let permits = await h.core { $0.openPermits }
     XCTAssertEqual(permits, 0)
+  }
+
+  /// The same on the real thread pool, again and again: some reports and one
+  /// opt-out begin at the same moment.
+  func testNothingLeavesOnceAnOptOutHasReturned() async throws {
+    let wire = Wire()
+    let time = FakeTime()
+    let line = AdtoLine(
+      seams: Seams(
+        clock: time, scheduler: time, jobs: SystemJobs(), transport: wire, files: FakeDisk(), device: FakeDevice(),
+        log: FakeLog()))
+    let adto = Adto(line: line)
+    adto.initialize(Harness.config)
+    line.post { $0.core.screenShown() }
+    let client = ApiClient(line)
+    try await limited(seconds: 60) {
+      for _ in 0..<500 {
+        try await adto.setEnabled(true)
+        let generation = await line.run { $0.core.generation }
+        await withTaskGroup(of: Void.self) { group in
+          for _ in 0..<6 {
+            group.addTask {
+              _ = try? await client.send(
+                ApiCall(method: .post, path: "/api/v1/events", origin: .sdk(generation: generation)))
+            }
+          }
+          group.addTask {
+            try? await adto.setEnabled(false)
+            wire.seen.withLock { $0.isOff = true }
+          }
+        }
+        wire.seen.withLock { $0.isOff = false }
+      }
+    }
+    XCTAssertGreaterThan(wire.seen.withLock { $0.refused }, 0, "they never met")
+    XCTAssertEqual(wire.seen.withLock { $0.sentWhileOff }, 0)
+  }
+
+  /// Writes down in one order what left and when an opt-out had returned.
+  private final class Wire: HttpTransport {
+    let seen = Locked((isOff: false, sent: 0, sentWhileOff: 0, refused: 0))
+
+    func send(_ request: HttpRequest, permit: SendPermit?) async throws(TransportException) -> HttpResponse? {
+      // Lets other threads in between the step on the line and the start.
+      for _ in 0..<5 { await Task.yield() }
+      let begins = seen.withLock { seen in
+        guard permit?.begin() ?? true else {
+          seen.refused += 1
+          return false
+        }
+        seen.sent += 1
+        if seen.isOff { seen.sentWhileOff += 1 }
+        return true
+      }
+      return begins ? HttpResponse(status: 200, headers: [:], body: Data("{}".utf8)) : nil
+    }
   }
 
   func testPermitsAreGivenBack() async throws {
@@ -304,7 +416,7 @@ final class ClockTests: XCTestCase {
     answers.release()
     await h.settle()
     let status = try await sent.value()
-    XCTAssertEqual(status, 401)
+    XCTAssertNil(status, "not sent: a 401 would look like a wrong key")
     XCTAssertEqual(h.server.requests.count, 1)
   }
 

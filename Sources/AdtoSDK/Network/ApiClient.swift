@@ -44,7 +44,7 @@ struct ApiClient: Sendable {
   /// The server's answer, whatever its status is.
   ///
   /// - Returns: nil when consent no longer allowed the call. Then nothing was
-  ///   sent.
+  ///   sent, or only a request that the server refused for its time.
   func send(_ call: ApiCall) async throws(TransportException) -> HttpResponse? {
     let clock = line.seams.clock
     let endMs = clock.monoMs() + call.timeoutMs
@@ -57,7 +57,7 @@ struct ApiClient: Sendable {
     let offsetMs = await line.run { $0.core.serverClock.offsetMs }
     let leftMs = endMs - clock.monoMs()
     guard abs(offsetMs - first.offsetMs) >= ServerClock.minGapMs, leftMs > 0 else { return first.response }
-    return try await attempt(call, body: body, timeoutMs: leftMs)?.response ?? first.response
+    return try await attempt(call, body: body, timeoutMs: leftMs)?.response
   }
 
   /// The JSON of an answer with one of the statuses in `accepts`; `.null` when
@@ -66,6 +66,12 @@ struct ApiClient: Sendable {
   /// - Parameter failure: what did not work, such as "Failed to create link".
   /// - Returns: nil when consent no longer allowed the call.
   func json(_ call: ApiCall, accepts: Set<Int> = [200], failure: String) async throws(AdtoError) -> Json? {
+    try await answer(call, accepts: accepts, failure: failure)?.json
+  }
+
+  private func answer(
+    _ call: ApiCall, accepts: Set<Int>, failure: String
+  ) async throws(AdtoError) -> (response: HttpResponse, json: Json)? {
     let response: HttpResponse?
     do throws(TransportException) {
       response = try await send(call)
@@ -77,17 +83,17 @@ struct ApiClient: Sendable {
       let nowMs = await line.run { $0.core.serverClock.nowMs }
       throw .refused(response, failure: failure, nowMs: nowMs)
     }
-    if response.body.isEmpty { return .null }
-    guard let json = Json(response.body) else { throw .unreadable(failure) }
-    return json
+    if response.body.isEmpty { return (response, .null) }
+    guard let json = Json(response.body) else { throw .unreadable(response, failure: failure) }
+    return (response, json)
   }
 
   /// The same for an answer that must be an object of a known shape.
   func model<Model>(
     _ call: ApiCall, accepts: Set<Int> = [200], failure: String, _ read: (JsonObject) -> Model?
   ) async throws(AdtoError) -> Model? {
-    guard let json = try await json(call, accepts: accepts, failure: failure) else { return nil }
-    guard let model = json.object.flatMap(read) else { throw .unreadable(failure) }
+    guard let answer = try await answer(call, accepts: accepts, failure: failure) else { return nil }
+    guard let model = answer.json.object.flatMap(read) else { throw .unreadable(answer.response, failure: failure) }
     return model
   }
 
@@ -151,8 +157,15 @@ extension AdtoError {
     error.kind == .timeout ? .network("\(failure): request timed out") : .network("Network error: \(error.text)")
   }
 
-  static func unreadable(_ failure: String) -> AdtoError {
-    .unknown("\(failure): the answer could not be read")
+  /// The server puts an id on every answer. One without it is from something in
+  /// between: the sign-in page of a Wi-Fi network also answers with 200.
+  static func unreadable(_ response: HttpResponse, failure: String) -> AdtoError {
+    guard let requestID = response.headers["x-request-id"] else {
+      return .network("\(failure): the answer is not from AdTo")
+    }
+    return AdtoError(
+      type: .unknown, message: "\(failure): the answer could not be read", statusCode: response.status,
+      requestId: requestID)
   }
 
   /// From an answer with a status that means "no". The server says why in its
