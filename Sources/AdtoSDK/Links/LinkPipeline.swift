@@ -32,8 +32,9 @@ final class LinkPipeline: LinkSlot {
   private let reports: any LinkReports
   private let delivery: LinkDelivery
 
-  /// Links that came before `linksReady`. Nil from then on.
-  private var early: [Entered]? = []
+  private var isReady = false
+  /// Links that came before `linksReady`, or between a yes and `collectionOn`.
+  private var early: [Entered] = []
   private var launch = Launch.unknown
   /// Who asked for the launch link before it was known.
   private var launchAskers: [Answer<AdtoLinkClick>] = []
@@ -63,14 +64,23 @@ final class LinkPipeline: LinkSlot {
   }
 
   private func enter(_ link: LinkArrival, _ answer: Answer<AdtoLinkClick>?) {
-    let entered = Entered(link: link, atMs: core.seams.clock.monoMs(), answer: answer)
-    if early == nil { open(entered) } else { early?.append(entered) }
+    early.append(Entered(link: link, atMs: core.seams.clock.monoMs(), answer: answer))
+    openEarly()
+  }
+
+  /// Opens the links that wait, unless there is still something to wait for. After
+  /// a yes that is the settings: they name the account's own link domains, and
+  /// before them nothing may be reported or asked.
+  private func openEarly() {
+    guard isReady, core.isCollecting || !core.isEnabled else { return }
+    let links = early
+    early = []
+    for link in links { open(link) }
   }
 
   func linksReady() {
-    guard let links = early else { return }
-    early = nil
-    for link in links { open(link) }
+    isReady = true
+    openEarly()
     guard case .unknown = launch else { return }
     let nowMs = core.seams.clock.monoMs()
     let leftMs = (core.screenShownAtMs ?? nowMs) + Self.launchWaitMs - nowMs
@@ -148,7 +158,6 @@ final class LinkPipeline: LinkSlot {
   private func lookUp(_ link: OpenedLink) {
     let number = link.link.arrival.number
     guard core.isCollecting, number > core.discardReportsThrough else {
-      // After a yes `collectionOn` can still be on its way.
       if !core.isDenied, number > core.discardReportsThrough { park(link.link) }
       return finish(link, nil)
     }
@@ -211,8 +220,13 @@ final class LinkPipeline: LinkSlot {
     parked.removeFirst(max(0, parked.count - Self.maxParked))
   }
 
-  /// The app has the parked links already, so they are only reported.
   func collectionOn(_ cause: CollectionCause) {
+    reportParked()
+    openEarly()
+  }
+
+  /// The app has the parked links already, so they are only reported.
+  private func reportParked() {
     let links = parked
     parked = []
     let generation = core.generation
@@ -233,6 +247,8 @@ final class LinkPipeline: LinkSlot {
 
   func collectionOff() {
     parked = []
+    // The app does not wait for settings that are not coming.
+    openEarly()
   }
 }
 

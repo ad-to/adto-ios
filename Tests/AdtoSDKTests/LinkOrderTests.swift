@@ -344,32 +344,70 @@ final class LinkOrderTests: XCTestCase {
     XCTAssertEqual(h.reported("app-opens"), ["spring"])
   }
 
-  /// A yes counts at once, and the reports wait for the settings.
+  /// As at the first screen a link waits for the settings: they name the account's
+  /// own domains, and before them the server is not asked where a link leads.
   func testALinkBetweenAYesAndTheSettings() async throws {
+    for yeses in 1...2 {
+      h = Harness(wiring: .standIns)
+      let settings = h.server.holdAnswers(to: "/api/v1/sdk-config")
+      let listener = LinkListener(h)
+      await h.open(link: "parked", enabled: false)
+      try await h.adto.setEnabled(true)
+      // Only the settings know that this domain is the account's.
+      h.adto.receive(URL(string: "https://go.acme.app/spring")!)
+      if yeses == 2 { try await h.adto.setEnabled(true) }
+      let inApp = h.handleUrl("summer")
+      await h.settle()
+      XCTAssertEqual(listener.slugs, ["parked"])
+      XCTAssertFalse(inApp.isDone)
+      XCTAssertEqual(h.server.lines, ["GET /api/v1/sdk-config"])
+      settings.release()
+      await h.settle()
+      XCTAssertEqual(listener.slugs, ["parked", "spring", "summer"])
+      XCTAssertEqual(listener.clicks.map(\.isResolved), [false, true, true])
+      XCTAssertEqual(listener.clicks[1].username, "acme")
+      XCTAssertTrue(inApp.isDone)
+      XCTAssertEqual(h.reported("clicks"), ["parked", "spring"])
+      XCTAssertEqual(h.reported("app-opens"), ["parked", "spring", "summer"])
+    }
+  }
+
+  func testALinkAfterAYesWaitsNoLongerThanTheYes() async throws {
+    _ = h.server.holdAnswers(to: "/api/v1/sdk-config")
+    let listener = LinkListener(h)
+    await h.open(link: nil, enabled: false)
+    try await h.adto.setEnabled(true)
+    await h.receive("spring")
+    await h.advance(2_499)
+    XCTAssertEqual(listener.slugs, [])
+    await h.advance(1)
+    XCTAssertEqual(listener.slugs, ["spring"])
+    XCTAssertEqual(h.reported("clicks"), ["spring"])
+  }
+
+  func testANoBetweenAYesAndTheSettings() async throws {
     let settings = h.server.holdAnswers(to: "/api/v1/sdk-config")
     let listener = LinkListener(h)
     await h.open(link: nil, enabled: false)
     try await h.adto.setEnabled(true)
     await h.receive("spring")
-    XCTAssertEqual(listener.slugs, ["spring"], "the app does not wait")
-    XCTAssertEqual(h.server.lines, ["GET /api/v1/sdk-config"])
-    settings.release()
+    let inApp = h.handleUrl("autumn")
     await h.settle()
-    XCTAssertEqual(h.reported("clicks"), ["spring"])
-    XCTAssertEqual(listener.slugs, ["spring"])
-  }
-
-  func testANoBetweenAYesAndTheSettings() async throws {
-    let settings = h.server.holdAnswers(to: "/api/v1/sdk-config")
-    await h.open(link: nil, enabled: false)
-    try await h.adto.setEnabled(true)
-    await h.receive("spring")
-    try await h.adto.setEnabled(false)
-    try await h.adto.setEnabled(true)
+    // The no and the next yes in one step: the no itself lets the links go.
+    await h.core { core in
+      _ = core.setEnabled(false)
+      _ = core.setEnabled(true)
+    }
+    await h.settle()
+    XCTAssertEqual(listener.slugs, ["spring", "autumn"], "at once")
+    XCTAssertTrue(inApp.isDone)
+    XCTAssertEqual(listener.clicks.map(\.isResolved), [false, false])
     await h.receive("summer")
     settings.release()
     await h.settle()
+    XCTAssertEqual(listener.slugs, ["spring", "autumn", "summer"])
     XCTAssertEqual(h.reported("clicks"), ["summer"])
+    XCTAssertEqual(h.reported("app-opens"), ["summer"])
   }
 
   func testTheTenNewestLinksWaitForAYes() async throws {
