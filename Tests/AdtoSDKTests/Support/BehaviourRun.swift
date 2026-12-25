@@ -504,7 +504,9 @@ private final class BehaviourAnswers: Sendable {
     if answer["checks_clock"]?.bool == true, let signedAt = request.signedAt,
       abs(server.nowMs / 1_000 - signedAt) > 30 * 60
     {
-      return .error(401, "stale_timestamp")
+      var refusal = FakeServer.Reply.error(401, "stale_timestamp")
+      refusal.delayMs = delayMs
+      return refusal
     }
     let named = answer["body"] == nil && answer["wire"] == nil ? standard : answer
     var reply = named["wire"]?.string.map { FakeServer.Reply.wire($0) } ?? .json(named["body"]?.text ?? "{}")
