@@ -28,6 +28,7 @@ All notable changes to adto-ios are listed here. The format is based on
   `flush`. Events wait on the phone until the server has them.
 - `getAttributionData`: the server's answer about the install, from memory or asked for again.
 - `diagnostics()`: what is wrong with the start, the key, the bundle ID, the URL scheme and the link
-  domains. After another AdTo SDK in the same app this one does not start, and says so.
+  domains. After another AdTo SDK in the same app this one does not start, and says so. The published
+  Flutter and React Native SDKs are not recognised yet.
 - Inside the package: signed requests, the correction of a wrong phone clock and the rules for link
   addresses.

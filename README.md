@@ -63,8 +63,9 @@ For Flutter and React Native there are finished SDKs:
   a key of the wrong environment, and a bundle ID, URL scheme or link domain that is not as in the
   dashboard. It sends nothing. It compares with the settings that the SDK last got from the server,
   waits up to 2.5 seconds for ones that are on their way, and says so when there are none.
-- An app can have only one AdTo SDK: when another one has already started, this one says so and does
-  not start.
+- An app can have only one AdTo SDK: when another one has left its mark first, this one says so and does
+  not start. The published Flutter and React Native SDKs do not leave that mark yet, so do not add this
+  SDK to an app that has one of them.
 - Once a day the server hears that the phone was active, if the app lets the SDK collect the device
   id.
 - Inside the package: the device layer, which reads the app version, install dates, device id,
