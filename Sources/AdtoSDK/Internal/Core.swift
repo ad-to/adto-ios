@@ -70,16 +70,16 @@ final class Core {
   /// screen, which does no harm.
   func foreground() {
     guard hasShownScreen else { return }
+    if isCollecting { slots.install.foreground() }
     if readChoiceAgain(), isEnabled { collectWithSettings(.reread) }
-    slots.install.foreground()
   }
 
   /// The settings come first, so that what the account chose holds from the
   /// first report on. A no while this waits stops it, and a yes after that no
   /// starts it again by itself. `next` runs in any case.
   ///
-  /// Meanwhile `isEnabled` is already true, and links, events and `foreground`
-  /// already come in. A slot starts to report at `collectionOn`, not before.
+  /// Meanwhile `isEnabled` is already true, and links and events already come in.
+  /// A slot starts to report at `collectionOn`, not before.
   private func collectWithSettings(_ cause: CollectionCause, then next: @escaping @Sendable (Core) -> Void = { _ in }) {
     let generation = generation
     serverSettings.refresh { core in
@@ -88,7 +88,13 @@ final class Core {
     }
   }
 
+  /// Whether the slots do their work: from `collectionOn` to a no. Later than
+  /// `isEnabled`, which is true from the start or the yes on. Outside of it the
+  /// install part is asked only whether an earlier launch registered it.
+  private(set) var isCollecting = false
+
   private func collectionOn(_ cause: CollectionCause) {
+    isCollecting = true
     // The install first: a batch of events waits for the try that runs, so that
     // it can carry the install id.
     slots.install.collectionOn(cause)
@@ -178,6 +184,7 @@ final class Core {
     generation += 1
     for permit in permits.values { permit.revoke() }
     permits = [:]
+    isCollecting = false
     queue.stop()
     slots.install.collectionOff()
     for end in waits.values { end() }

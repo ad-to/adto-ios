@@ -287,12 +287,46 @@ final class StartTests: XCTestCase {
     h.disk.failReads(of: .sdkState)
     await h.open()
     await h.becameActive()
-    XCTAssertEqual(log.entries, ["linksReady", "foreground"])
+    XCTAssertEqual(log.entries, ["linksReady"])
     h.disk.failReads(of: .sdkState, false)
     log.empty()
     await h.becameActive()
     XCTAssertEqual(h.server.lines, ["GET /api/v1/sdk-config"], "the settings come first, as at any start")
-    XCTAssertEqual(log.entries.sorted(), ["foreground", "on reread"])
+    XCTAssertEqual(log.entries, ["on reread"])
+  }
+
+  /// iOS tells of a return right after the first screen too, while the settings
+  /// are awaited.
+  func testTheInstallHearsOfAReturnOnlyWhileTheSDKCollects() async throws {
+    h = Harness(wiring: log.wiring)
+    let settings = h.server.holdAnswers(to: "/api/v1/sdk-config")
+    await h.open()
+    await h.becameActive()
+    XCTAssertEqual(log.entries, [], "it has not started yet")
+    settings.release()
+    await h.settle()
+    log.empty()
+    await h.becameActive()
+    XCTAssertEqual(log.entries, ["foreground"])
+
+    try await h.adto.setEnabled(false)
+    log.empty()
+    await h.becameActive()
+    XCTAssertEqual(log.entries, [], "after a no")
+
+    await h.relaunch()
+    h.disk[.serverSettings] = nil
+    let again = h.server.holdAnswers(to: "/api/v1/sdk-config")
+    await h.open()
+    await h.becameActive()
+    XCTAssertEqual(log.entries, ["linksReady"], "under a saved no")
+    log.empty()
+    try await h.adto.setEnabled(true)
+    await h.becameActive()
+    XCTAssertEqual(log.entries, [], "a yes that waits for the settings")
+    again.release()
+    await h.settle()
+    XCTAssertEqual(log.entries, ["on yes"])
   }
 
   func testAReturnBeforeTheScreenIsNone() async {

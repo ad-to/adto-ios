@@ -7,8 +7,11 @@ extension Core {
   func sendEvents(_ events: [JsonObject], generation: Int) -> Job<BatchOutcome> {
     let line = line
     return {
-      let install = await line.run { $0.core.slots.install.beforeEvents(generation: generation) }
-      await install()
+      // In a start in the background no install is on its way.
+      let install = await line.run { line in
+        line.core.isCollecting ? line.core.slots.install.beforeEvents(generation: generation) : nil
+      }
+      await install?()
       let id = await line.run { $0.core.device.deviceID(generation: generation) }
       let deviceID = await line.seams.within(Self.deviceIDWaitMs, id)
       let call = ApiCall(
@@ -39,9 +42,13 @@ extension Core {
       // Not why: the reason can quote what the app sent.
       seams.log.debug("The server refused \(refused.count) events of a batch")
     }
-    if answer?["action"]?.string == "reregister" { slots.install.recover() }
-    // The connection works, so a failed install can be tried again.
-    if state.installID == nil { slots.install.retry(force: true) }
+    guard isCollecting else { return .accepted }
+    if state.installID == nil {
+      // The connection works, so a failed install can be tried again.
+      slots.install.retry(force: true)
+    } else if answer?["action"]?.string == "reregister" {
+      slots.install.recover()
+    }
     return .accepted
   }
 }

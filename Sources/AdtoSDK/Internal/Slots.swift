@@ -22,7 +22,7 @@ protocol InstallSlot: AnyObject {
   /// Part of the opt-out command. Ends timers and waits, not the job that has
   /// to write down how its try ended.
   func collectionOff()
-  /// The app came back to the screen.
+  /// The app came back to the screen, while collection is on.
   func foreground()
 
   /// `SdkStateStore.installID`. Nil until the server has answered, now or in an

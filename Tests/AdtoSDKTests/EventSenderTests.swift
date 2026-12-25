@@ -166,9 +166,11 @@ final class EventSenderTests: XCTestCase {
     let log = SlotLog()
     let wiring = Wiring { core in Slots(install: Install(log, core), telemetry: StandInTelemetry(core)) }
     for (reply, id, expected) in [
-      (FakeServer.Reply.json("{}"), nil as String?, ["retry true"]), (.json("{}"), "i", []),
-      (.json(#"{"action":"reregister"}"#), "i", ["recover"]), (.error(400, "bad"), nil, []),
-      (.fails(.connection), nil, []),
+      (FakeServer.Reply.json("{}"), nil as String?, ["wait", "retry true"]), (.json("{}"), "i", ["wait"]),
+      (.json(#"{"action":"reregister"}"#), "i", ["wait", "recover"]),
+      // One or the other: the server names no install that the batch did not name.
+      (.json(#"{"action":"reregister"}"#), nil, ["wait", "retry true"]),
+      (.error(400, "bad"), nil, ["wait"]), (.fails(.connection), nil, ["wait"]),
     ] {
       let h = Harness(wiring: wiring)
       await h.open()
@@ -182,6 +184,24 @@ final class EventSenderTests: XCTestCase {
     }
   }
 
+  /// No screen, so the install part has not started. The events of an install that
+  /// is registered go out all the same.
+  func testTheInstallHearsNothingFromAStartInTheBackground() async {
+    let log = SlotLog()
+    let wiring = Wiring { core in Slots(install: Install(log, core), telemetry: StandInTelemetry(core)) }
+    for (reply, id) in [(FakeServer.Reply.json("{}"), ""), (.json(#"{"action":"reregister"}"#), "i")] {
+      let h = Harness(wiring: wiring)
+      h.disk[.sdkState] = id.isEmpty ? nil : #"{"install_id":"\#(id)"}"#
+      h.server.reply(to: Self.events, reply)
+      await h.start()
+      h.adto.trackEvent("a")
+      await h.advance(60_000)
+      XCTAssertEqual(h.server.lines, ["POST /api/v1/events"])
+      XCTAssertEqual(h.disk.events.count, 0)
+      XCTAssertEqual(log.entries, [], id)
+    }
+  }
+
   private final class Install: InstallSlot {
     let log: SlotLog
     let core: Core
@@ -191,10 +211,13 @@ final class EventSenderTests: XCTestCase {
     func foreground() {}
     var installID: String? { core.state.installID }
     var registeredThisProcess: Bool { false }
-    func registeredBefore() -> Job<Bool> { { false } }
+    func registeredBefore() -> Job<Bool> { { true } }
     func retry(force: Bool) { log.add("retry \(force)") }
     func recover() { log.add("recover") }
-    func beforeEvents(generation: Int) -> Job<Void> { {} }
+    func beforeEvents(generation: Int) -> Job<Void> {
+      log.add("wait")
+      return {}
+    }
   }
 
   /// The server's reasons can quote what the app sent.
