@@ -365,6 +365,16 @@ final class AttributionTests: XCTestCase {
     XCTAssertEqual(h.saved("install_id"), .string(Self.known))
   }
 
+  /// Also when it can be read.
+  func testAnAnswerThatIsNotFromAdToIsAFailureAndLeavesNoId() async throws {
+    let h = await later(installID: nil)
+    h.server.tellsTime = false
+    let error = await error(await ask(h))
+    XCTAssertEqual(error?.type, .network)
+    XCTAssertEqual(error?.message, "Failed to fetch attribution: the answer is not from AdTo")
+    XCTAssertNil(h.saved("install_id"))
+  }
+
   func testAnInstallThatTheServerLostIsRegisteredAgainOnce() async throws {
     let h = await later(Self.withoutDeviceID)
     h.server.reply(to: Self.path, Self.notFound)

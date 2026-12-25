@@ -51,6 +51,11 @@ extension Core {
     case .success(nil): return .success(nil)
     case .failure(let error): return .failure(.noAnswer(error, failure: failure))
     }
+    // Something in between, such as a gateway whose server is down or the sign-in page
+    // of a Wi-Fi network, knows nothing about the install.
+    if [200, 404].contains(response.status), response.headers["x-request-id"] == nil {
+      return .failure(.unreadable(response, failure: failure))
+    }
     let json = Json(response.body)?.object
     switch response.status {
     case 200:
@@ -65,11 +70,6 @@ extension Core {
       }
       return .success(install)
     case 404:
-      // Something in between, such as a gateway whose server is down, knows nothing
-      // about the install.
-      guard response.headers["x-request-id"] != nil else {
-        return .failure(.unreadable(response, failure: failure))
-      }
       if isAskedByInstall, json?["error"]?.object?["code"]?.string == "install_not_found", let askedID {
         slots.install.recover(askedID)
       }
