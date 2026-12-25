@@ -273,6 +273,23 @@ final class IdentifyTests: XCTestCase {
     XCTAssertNil(h.saved("customer_id"))
   }
 
+  /// The queue could not take the first one, so the same values are no repeat.
+  func testOneThatTheQueueCouldNotTakeIsSentAtTheNextLaunch() async {
+    h.disk[.eventQueue] = ""
+    h.disk.failReads(of: .eventQueue)
+    await h.open()
+    h.adto.identify(customerId: "c", name: "Ada")
+    await h.flush()
+    XCTAssertEqual(h.sentEvents.count, 0)
+
+    h.disk.failReads(of: .eventQueue, false)
+    await relaunch()
+    h.adto.identify(customerId: "c", name: "Ada")
+    h.adto.identify(customerId: "c", name: "Ada")
+    await h.flush()
+    XCTAssertEqual(fields(h.sentEvents, "customer_id"), ["c"])
+  }
+
   func testARepeatAfterANoAndAYesIsSent() async throws {
     await h.open()
     h.adto.identify(customerId: "c", gender: .female)

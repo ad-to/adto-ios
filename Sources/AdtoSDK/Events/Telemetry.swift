@@ -31,8 +31,9 @@ final class Telemetry: TelemetrySlot {
         "sign_in_method": Json(user.signInMethod?.wire),
       ], unlessRepeated: mayBeQueued)
     // Saved after the event. A process that ends in between sends it twice, the
-    // other way round it would never send it.
-    if core.isEnabled { core.state.setCustomer(user.customerId, identifyKey: key) }
+    // other way round it would never send it. Nor is it saved for an event that the
+    // queue could not take.
+    if core.isEnabled, core.queue.isKeeping { core.state.setCustomer(user.customerId, identifyKey: key) }
   }
 
   /// The same text as in the other AdTo SDKs, because the saved one can be theirs.
@@ -46,7 +47,9 @@ final class Telemetry: TelemetrySlot {
     return Json.array(values.map { Json($0) ?? .null }).text
   }
 
+  /// The next customer did not come from this one's last screen.
   func logout(_ done: Answer<Void>) {
+    lastScreen = nil
     core.flush(done)
   }
 

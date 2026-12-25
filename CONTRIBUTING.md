@@ -80,7 +80,7 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   so they come last: a process that ends in between must not lose the customer or the event. Their
   text is the same in all AdTo SDKs.
 - **No value of the app stops an event or the SDK.** What JSON can't hold is left out, and the work
-  on data that is too large ends at the limit.
+  on data that is too large stops early.
 - **The body of a request is made on the line, in the step that signs it** (`ApiCall.body`), so it
   carries the install id and the times of that moment.
 - **Logs and errors name nobody:** no link, id, key or value of the app.

@@ -150,6 +150,20 @@ final class EventTests: XCTestCase {
       ])
   }
 
+  func testALogoutForgetsTheLastScreen() async {
+    await h.open()
+    h.adto.identify(customerId: "A")
+    h.adto.trackScreenView("inbox of A")
+    _ = h.call { await $0.logout() }
+    h.adto.identify(customerId: "B")
+    h.adto.trackScreenView("home")
+    await h.flush()
+    let last = h.sentEvents.last
+    XCTAssertEqual(last?["event_name"], .string("home"))
+    XCTAssertEqual(last?["customer_id"], .string("B"))
+    XCTAssertNil(last?["metadata"])
+  }
+
   func testANoForgetsTheLastScreen() async throws {
     await h.open()
     h.adto.trackScreenView("before")
