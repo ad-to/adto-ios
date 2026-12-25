@@ -35,7 +35,10 @@ protocol InstallSlot: AnyObject {
   /// phone, not for the one a backup came from.
   func registeredBefore() -> Job<Bool>
 
-  /// Tries again now if a try is due, or in any case with `force`.
+  /// Tries again now if a try is due. With `force` (a connection just worked or may
+  /// work again) also before its time, but only when the last try failed for the
+  /// connection and ended at least 30 s ago. Does nothing while a try runs, when the
+  /// install is registered, or when it was given up.
   func retry(force: Bool)
   /// The server no longer knows the install with this id, which a batch of events
   /// named. The answer can come late: do nothing when the install no longer has it.
