@@ -1,3 +1,7 @@
+<p align="center">
+  <a href="https://adto.app"><img src=".github/adto-readme.png" alt="AdTo: iOS SDK" width="800"></a>
+</p>
+
 # adto-ios
 
 The native iOS SDK for [AdTo](https://adto.app): deep links and install attribution for apps
