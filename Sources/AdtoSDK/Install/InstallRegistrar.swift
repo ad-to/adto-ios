@@ -62,11 +62,16 @@ final class InstallRegistrar: InstallSlot {
     return {
       let dates = await InstallReads.installDates(line, generation: generation)
       return await line.run { line in
+        // Once a try has begun it knows better, and there can be a new id.
+        guard line.core.canSend(generation), line.core.registrar?.store.current == nil else { return false }
+        guard saved.isOfThisPhone(dates) else {
+          // The id came with the same backup, and no report may name it.
+          line.core.state.setInstallID(nil)
+          return false
+        }
         // Events go out on this answer, so a date that this phone did not tell is not
         // enough: the file can have come with a backup.
-        guard line.core.canSend(generation), saved.isOfThisPhone(dates),
-          saved.documentsCreatedMs == nil || dates?.documentsCreatedMs != nil
-        else { return false }
+        guard saved.documentsCreatedMs == nil || dates?.documentsCreatedMs != nil else { return false }
         line.core.adopt(saved.installID)
         return true
       }

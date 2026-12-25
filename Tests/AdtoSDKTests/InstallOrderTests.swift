@@ -516,6 +516,48 @@ final class InstallOrderTests: XCTestCase {
     }
   }
 
+  private func withABackupOfAnotherPhone() -> Harness {
+    let h = harness()
+    h.disk[.install] = SavedInstall.text(
+      "tracked", agoMs: 0, ["install_id": .string("other-phone"), "package_first_install_ts": .int(5)])
+    h.disk[.sdkState] = #"{"install_id":"other-phone"}"#
+    return h
+  }
+
+  /// A report between the start and the first try would name it.
+  func testTheIdOfAnotherPhoneIsForgottenBeforeTheFirstScreen() async throws {
+    let h = withABackupOfAnotherPhone()
+    await h.start()
+    let id = await h.core { $0.installID }
+    XCTAssertNil(id)
+    XCTAssertNil(h.savedState?["install_id"])
+    XCTAssertEqual(h.server.lines, [])
+    await h.sceneActive()
+    checkRegistered(h)
+
+    // Not after a no: nothing changes then.
+    let other = withABackupOfAnotherPhone()
+    let hold = other.device.hold(.installDates)
+    await other.start()
+    try await other.adto.setEnabled(false)
+    hold.release()
+    await other.settle()
+    XCTAssertEqual(other.savedState?["install_id"], .string("other-phone"))
+  }
+
+  /// The phone answers the start only after the first try has registered it.
+  func testALateDateDoesNotForgetTheNewId() async {
+    let h = withABackupOfAnotherPhone()
+    let late = h.device.hold(.installDates)
+    await h.start()
+    h.device.hold(.installDates).release()
+    await h.sceneActive()
+    checkRegistered(h)
+    late.release()
+    await h.settle()
+    checkRegistered(h)
+  }
+
   /// Before the first unlock no file can be read.
   func testAStartWithLockedFilesWritesNothing() async {
     let h = harness()
