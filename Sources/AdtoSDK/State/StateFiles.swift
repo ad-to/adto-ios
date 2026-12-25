@@ -1,0 +1,29 @@
+import Foundation
+
+/// The files the SDK keeps on the phone. Every AdTo SDK uses these names. A
+/// renamed one would lose the state of existing users and count each of them
+/// as a new install.
+enum StateFile: String, CaseIterable, Sendable {
+  case install = ".adto_install.json"
+  /// The consent choice, the customer and the last link.
+  case sdkState = ".adto_sdk_state.json"
+  /// There when a logout could not be saved in `sdkState`.
+  case logout = ".adto_logout.json"
+  case serverSettings = ".adto_sdk_config.json"
+  case eventQueue = ".adto_event_queue.jsonl"
+}
+
+/// Where the SDK keeps its files. No call blocks its thread. Calls run one
+/// after the other, in the order they were made, and a cancelled task does not
+/// stop them.
+protocol StateFiles: Sendable {
+  /// Nil only when there is no such file. Throws when it can't be read, for
+  /// example before the first unlock: it may hold a "no" to collection.
+  func read(_ file: StateFile) async throws -> Data?
+
+  /// Replaces the whole file, or leaves it as it was and throws.
+  func write(_ data: Data, to file: StateFile) async throws
+
+  /// Fine when there is no such file. Throws when the file is still there.
+  func delete(_ file: StateFile) async throws
+}
