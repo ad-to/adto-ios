@@ -163,7 +163,7 @@ final class InstallRetryTests: XCTestCase {
 
   /// The sign-in page of a Wi-Fi network also answers with 200.
   func testAnAnswerThatIsNotFromTheServerCountsAsNoConnection() async {
-    for status in [200, 302, 403, 404, 503] {
+    for status in [200, 403, 404, 503] {
       let h = Harness()
       h.server.tellsTime = false
       set([.json("<html>sign in</html>", status: status)], h)
@@ -175,6 +175,25 @@ final class InstallRetryTests: XCTestCase {
       set([Self.ok], h)
       await h.advance(30_000)
       XCTAssertEqual(h.savedInstall?["status"], .string("tracked"), "\(status)")
+    }
+  }
+
+  /// Whoever sends it, it is a network that leads somewhere else.
+  func testARedirectCountsAsNoConnectionAndWaitsForTheTimer() async {
+    for isFromServer in [false, true] {
+      for status in [301, 302, 307] {
+        let h = Harness()
+        h.server.tellsTime = isFromServer
+        set([.json("", status: status)], h)
+        await h.open()
+        await h.advance(29_999)
+        XCTAssertEqual(h.server.installs.count, 1, "\(status): no second request")
+        XCTAssertEqual(h.savedInstall?["last_error"], .string("connection"), "\(status)")
+        set([Self.ok], h)
+        await h.advance(1)
+        XCTAssertEqual(h.server.installs.count, 2, "\(status)")
+        XCTAssertEqual(h.savedInstall?["status"], .string("tracked"), "\(status)")
+      }
     }
   }
 

@@ -233,7 +233,8 @@ private struct InstallTry: Sendable {
 
   private enum Answer: Sendable {
     case registered(AdtoInstall, id: String)
-    case failed(InstallFailure, retryAfterMs: Int64?)
+    /// - Parameter isRedirect: a second request would only be sent away again.
+    case failed(InstallFailure, retryAfterMs: Int64?, isRedirect: Bool = false)
   }
 
   func run() async -> InstallRegistrar.End {
@@ -247,7 +248,7 @@ private struct InstallTry: Sendable {
     let reads = await InstallReads.all(
       line, dates: dates, isRecovery: state.recoveredFrom != nil, generation: generation)
     var answer = await post(state, reads)
-    if case .failed(let failure, let retryAfterMs) = answer, failure.isWorthASecondRequest,
+    if case .failed(let failure, let retryAfterMs, isRedirect: false) = answer, failure.isWorthASecondRequest,
       retryAfterMs ?? 0 <= Self.maxRetryAfterMs,
       await line.sleep(retryAfterMs ?? RetryPolicy.backoffMs(attempt: 1), generation: generation)
     {
@@ -258,7 +259,7 @@ private struct InstallTry: Sendable {
       case .registered(let install, let id):
         line.core.registrar?.registered(install, id: id, generation: generation)
         return .settled
-      case .failed(let failure, let retryAfterMs):
+      case .failed(let failure, let retryAfterMs, _):
         let failure = line.core.registrar?.failed(failure, generation: generation) ?? failure
         return .failed(failure, retryAfterMs: retryAfterMs)
       }
@@ -277,15 +278,18 @@ private struct InstallTry: Sendable {
     }
     guard let response else { return .failed(.interrupted, retryAfterMs: nil) }
     let json = Json(response.body)?.object
-    // The server puts its id on every answer. One without it is from something in
-    // between, such as the sign-in page of a Wi-Fi network.
-    let isFromServer = response.headers["x-request-id"] != nil
+    // The server puts its id on every answer and never redirects this request. Other
+    // answers are from something in between, such as the sign-in page of a Wi-Fi
+    // network.
+    let isRedirect = (300..<400).contains(response.status)
+    let isFromServer = response.headers["x-request-id"] != nil && !isRedirect
     guard (200..<300).contains(response.status) else {
       let nowMs = await line.run { $0.core.serverClock.nowMs }
       return .failed(
         isFromServer
           ? .http(response.status, serverCode: json?["error"]?.object?["code"]?.string) : .transport(.connection),
-        retryAfterMs: RetryPolicy.retryAfterMs(response.headers["retry-after"], nowMs: nowMs))
+        retryAfterMs: RetryPolicy.retryAfterMs(response.headers["retry-after"], nowMs: nowMs),
+        isRedirect: isRedirect)
     }
     guard let json, let id = json["install_id"]?.string, !id.isEmpty else {
       return .failed(isFromServer ? .other : .transport(.connection), retryAfterMs: nil)
