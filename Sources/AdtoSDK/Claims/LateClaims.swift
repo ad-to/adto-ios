@@ -157,9 +157,12 @@ final class LateClaims: ClaimsSlot {
 
   // MARK: - The request
 
-  /// The install that counts now, once the server has it.
+  /// The install that counts now, once the server has it. Only from the record of the
+  /// registration: `Core.installID` can also be one that `getAttributionData` was told,
+  /// and nothing that this phone knows belongs to that.
   private var registeredID: String? {
-    core.registrar?.store.current?.status == .tracked ? core.installID : nil
+    guard let state = core.registrar?.store.current, state.status == .tracked else { return nil }
+    return state.installID
   }
 
   /// Sends what is known now about an install that is registered. An answer counts
@@ -174,7 +177,7 @@ final class LateClaims: ClaimsSlot {
     core.start { line in
       let call = ApiCall(
         method: .post, path: "/api/v1/app-installs/\(UrlText.component(id))/claim", body: { _ in signal },
-        origin: .sdk(generation: generation), timeoutMs: Self.timeoutMs, isWanted: { $0.installID == id })
+        origin: .sdk(generation: generation), timeoutMs: Self.timeoutMs, isWanted: { $0.claims?.registeredID == id })
       // An answer without the server's id is from something in between.
       guard let response = try? await ApiClient(line).send(call), response.headers["x-request-id"] != nil,
         (200..<300).contains(response.status) || response.status == 404
@@ -182,7 +185,7 @@ final class LateClaims: ClaimsSlot {
       let install = response.status == 404 ? nil : Json(response.body)?.object.map { AdtoInstall($0) }
       await line.run { line in
         // Another one may have taken its place since, and this says nothing about it.
-        guard line.core.installID == id else { return }
+        guard line.core.claims?.registeredID == id else { return }
         next(line.core, install)
         if let install, install.isUpgraded { line.core.publish(install) }
       }
