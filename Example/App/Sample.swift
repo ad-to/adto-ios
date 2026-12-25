@@ -35,6 +35,7 @@ final class Sample {
   func start() {
     guard hasKey else { return }
     adto.initialize(settings.config)
+    // These loops run as long as the app, as this object does. A view uses `.task`, which ends with it.
     Task {
       // Links from handleUrl come here too, with inApp set. An app opens the screen here or with
       // handleUrl's answer, never with both.
@@ -62,7 +63,7 @@ final class Sample {
   // MARK: - Customer and events
 
   func identify() {
-    adto.identify(customerId: customerID, signInMethod: .other)
+    adto.identify(customerId: customerID)
     add(.call, "identify", [customerID])
   }
 
@@ -79,7 +80,7 @@ final class Sample {
   }
 
   func trackConversion() {
-    let id = "sample-\(Int(Date().timeIntervalSince1970))"
+    let id = "sample-\(UUID().uuidString)"
     adto.trackConversion(
       revenue: 4.99, currency: "EUR", eventName: "sample_purchase", productId: "sample_product", transactionId: id,
       store: .appStore, purchaseType: .oneTime)
@@ -123,11 +124,12 @@ final class Sample {
 
   func resolveLink() {
     run("resolveLink") {
-      // `https://<username>.adto.app/<slug>`
-      guard let url = URL(string: self.link), let username = url.host?.split(separator: ".").first,
+      let host = ".adto.app"
+      guard let url = URL(string: self.link), let from = url.host, from.hasSuffix(host),
         let slug = url.pathComponents.dropFirst().first
-      else { return ["Not a link: \(self.link)"] }
-      return Describe.resolution(try await self.adto.resolveLink(username: String(username), slug: slug))
+      else { return ["Not https://<username>.adto.app/<slug>: \(self.link)"] }
+      return Describe.resolution(
+        try await self.adto.resolveLink(username: String(from.dropLast(host.count)), slug: slug))
     }
   }
 

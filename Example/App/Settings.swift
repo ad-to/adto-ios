@@ -13,7 +13,8 @@ struct Settings {
     }
     let environments: [String: AdtoEnvironment] = ["test": .test, "live": .live]
     return Settings(
-      key: value("AdtoSdkKey"), linkHost: value("AdtoLinkHost"), environment: environments[value("AdtoEnvironment")])
+      key: value("AdtoSdkKey"), linkHost: value("AdtoLinkHost"),
+      environment: environments[value("AdtoEnvironment").lowercased()])
   }
 
   var config: AdtoConfig {

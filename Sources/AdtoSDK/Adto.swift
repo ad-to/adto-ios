@@ -233,8 +233,8 @@ public final class Adto: Sendable {
   }
 
   /// A link the user tapped inside the app: counted as an open, not as a click.
-  /// Nil if it is not an AdTo link. `linkClicks` gives it too, with `inApp` set: open its
-  /// screen in one of the two places only.
+  /// Nil if it is not an AdTo link. A `linkClicks` stream that is open then gives it too, with
+  /// `inApp` set: open its screen in one of the two places only.
   ///
   /// Before the first screen it waits for that. In a process that never shows one it
   /// does not return, unless the caller's task is cancelled; then it is nil. At most 50

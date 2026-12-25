@@ -19,7 +19,7 @@ struct SampleScreen: View {
   private var calls: some View {
     List {
       Section("Collection") {
-        Toggle("Collect", isOn: Binding(get: { sample.isCollecting }, set: { sample.setCollecting($0) }))
+        Toggle("Collection", isOn: Binding(get: { sample.isCollecting }, set: { sample.setCollecting($0) }))
           .accessibilityIdentifier("collect")
       }
 
@@ -31,7 +31,7 @@ struct SampleScreen: View {
         row {
           Button("Identify", action: sample.identify)
           Button("Log out", action: sample.logout)
-          Button("Flush", action: sample.flush)
+          Button("Send now", action: sample.flush)
         }
         row {
           Button("Event", action: sample.trackEvent)
@@ -49,11 +49,11 @@ struct SampleScreen: View {
         row {
           Button("Create link", action: sample.createLink)
           Button("Referral link", action: sample.createReferralLink)
-          Button("Initial link", action: sample.showInitialLink)
+          Button("First link", action: sample.showInitialLink)
         }
         row {
           Button("Resolve", action: sample.resolveLink)
-          Button("Handle", action: sample.handleLink)
+          Button("Handle in app", action: sample.handleLink)
           Button("Copy", action: sample.copyLink)
           Button("Browser", action: sample.openLinkInBrowser)
         }
@@ -62,7 +62,7 @@ struct SampleScreen: View {
 
       Section("Install and setup") {
         row {
-          Button("Install", action: sample.showCurrentInstall)
+          Button("Current install", action: sample.showCurrentInstall)
           Button("Attribution", action: sample.showAttribution)
           Button("Diagnostics", action: sample.showDiagnostics)
         }
@@ -73,7 +73,7 @@ struct SampleScreen: View {
         ForEach(sample.entries) { EntryRow(entry: $0) }
       } header: {
         HStack {
-          Text("What came in")
+          Text("What came in (UTC)")
           Spacer()
           Button("Copy all", action: sample.copyList).font(.caption)
           Button("Clear", action: sample.clear).font(.caption)
