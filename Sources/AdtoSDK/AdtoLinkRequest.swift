@@ -6,7 +6,8 @@ public struct AdtoLinkRequest: Sendable, Equatable {
   public var target: String?
   /// Your own data, which comes back with an install.
   public var metadata: [String: AdtoValue]?
-  /// The app the link is for. Nil: the account's first one.
+  /// The app the link is for. Nil: this app, or the account's first one when AdTo does
+  /// not know this one.
   public var appId: String?
   /// The place in the app, such as `products/42`.
   public var iosDeepLinkPath: String?

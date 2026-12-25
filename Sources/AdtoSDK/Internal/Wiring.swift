@@ -7,8 +7,8 @@ struct Wiring: Sendable {
     Slots(
       install: InstallRegistrar(core),
       claims: NoClaims(),
-      links: LinkPipeline(core, reports: NoLinkReports()),
-      linkApi: NoLinkApi(),
+      links: LinkPipeline(core, reports: ServerLinkReports(core)),
+      linkApi: LinkApi(core),
       telemetry: Telemetry(core),
       insight: Insight(core)
     )
