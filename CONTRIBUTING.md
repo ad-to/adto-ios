@@ -14,7 +14,7 @@ Never report a security problem in public. Write to hello@adto.app with `SECURIT
 | `Sources/AdtoSDK/Internal/` | `AdtoLine` runs the SDK's work in order, `Core` holds its state, answers for the choice about collection and starts the parts behind it. `Seams.swift` has the protocols for everything outside, `Slots.swift` those for the parts behind `Core`. `Waits.swift` has the waits that an opt-out ends, `AppStarts.swift` tells when the user sees the app. `Wire.swift` reads the server's answers |
 | `Sources/AdtoSDK/Network/` | `ApiClient` signs and sends requests, `ServerClock` corrects the phone's clock, `RetryPolicy` says what is sent again, `UrlSessionTransport` is the real network |
 | `Sources/AdtoSDK/Settings/` | The account's settings: the model, the saved copy and the request |
-| `Sources/AdtoSDK/Events/` | `EventQueue` keeps events on the phone until they are sent, `EventSender` sends a batch |
+| `Sources/AdtoSDK/Events/` | `Telemetry` makes the events of the app's calls, with `EventMetadata` and `ScreenParams` for its values. `EventQueue` keeps them on the phone until they are sent, `EventSender` sends a batch |
 | `Sources/AdtoSDK/Links/` | Which addresses are AdTo links, and which came twice |
 | `Sources/AdtoSDK/Device/` | The device layer. `DeviceAccess` is the protocol, `SystemDevice` the real phone, `DeviceValues` what several reports share |
 | `Sources/AdtoSDK/State/` | The SDK's files on the phone. `SdkStateStore` has the choice, the customer, the install id and the last link |
@@ -76,6 +76,11 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   changes, until the file can be read or the app gives an answer.
 - **A saved event stays as it is.** Its line in the file never changes, because another version of
   the SDK can have put keys into it that this one doesn't know.
+- **`identify` saves the customer, then the event, then the values.** The saved values stop a repeat,
+  so they come last: a process that ends in between must not lose the customer or the event. Their
+  text is the same in all AdTo SDKs.
+- **No value of the app stops an event or the SDK.** What JSON can't hold is left out, and the work
+  on data that is too large ends at the limit.
 - **The body of a request is made on the line, in the step that signs it** (`ApiCall.body`), so it
   carries the install id and the times of that moment.
 - **Logs and errors name nobody:** no link, id, key or value of the app.
