@@ -20,6 +20,9 @@ For Flutter and React Native there are finished SDKs:
 - Inside the package, not yet for apps: the device layer, which reads the app version, install
   dates, device id, pasteboard, Apple Ads token, connection type, model, screen and language, and
   keeps the SDK's files out of backups.
+- Also inside the package: signed requests to the server with their limits and clock correction, the
+  account's settings, and the rules that decide which addresses are AdTo links. No part of the SDK
+  uses them from an app yet, so an app still sends nothing.
 - The privacy manifest is part of the package. The SDK does not link AdSupport or
   AppTrackingTransparency.
 
