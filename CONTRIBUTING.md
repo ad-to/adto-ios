@@ -15,7 +15,7 @@ Never report a security problem in public. Write to hello@adto.app with `SECURIT
 | `Sources/AdtoSDK/Network/` | `ApiClient` signs and sends requests, `ServerClock` corrects the phone's clock, `RetryPolicy` says what is sent again, `UrlSessionTransport` is the real network |
 | `Sources/AdtoSDK/Settings/` | The account's settings: the model, the saved copy and the request |
 | `Sources/AdtoSDK/Events/` | `EventQueue` keeps events on the phone until they are sent, `EventSender` sends a batch |
-| `Sources/AdtoSDK/Links/` | Which addresses are AdTo links, and which came twice |
+| `Sources/AdtoSDK/Links/` | Which addresses are AdTo links, and which came twice. `LinkPipeline` takes a link from its arrival to the app and knows which one started it, `LinkDelivery` keeps the order and holds the newest link for the first listener. `LinkReports` is the protocol for what the server is told and asked, which is not built yet |
 | `Sources/AdtoSDK/Device/` | The device layer. `DeviceAccess` is the protocol, `SystemDevice` the real phone, `DeviceValues` what several reports share |
 | `Sources/AdtoSDK/State/` | The SDK's files on the phone. `SdkStateStore` has the choice, the customer, the install id and the last link |
 | `Sources/AdtoShared/Copied/` | **Copied from flutter_adto. Do not edit here.** Swift 5 language mode |
@@ -74,6 +74,10 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   counts.
 - **A choice that can't be read is not "nothing saved".** Collection is off then, and no file
   changes, until the file can be read or the app gives an answer.
+- **The app gets every AdTo link, whatever the user said.** Only the reports need consent. A link
+  has its number and its time from the moment it arrives. No link waits for a report, and none
+  waits longer than four seconds for the server. An address that is no AdTo link is dropped, with a
+  debug line that does not name it.
 - **A saved event stays as it is.** Its line in the file never changes, because another version of
   the SDK can have put keys into it that this one doesn't know.
 - **The body of a request is made on the line, in the step that signs it** (`ApiCall.body`), so it

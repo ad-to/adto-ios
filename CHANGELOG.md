@@ -15,5 +15,8 @@ All notable changes to adto-ios are listed here. The format is based on
   stops a request that is still waiting for its connection.
 - The start: with the first screen the SDK reads the account's settings and sends the events that
   wait on the phone. It sends no event for a new install before the user sees the app.
+- Links that open the app reach it, through `linkClicks`, `getInitialLink` and `handleUrl`: in
+  order, once, and also with collection off. They are not reported yet and come without
+  `linkResolution`.
 - Inside the package: signed requests, the correction of a wrong phone clock, the queue of events
   and the rules for link addresses.
