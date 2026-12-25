@@ -1,10 +1,10 @@
 <p align="center">
-  <a href="https://adto.app"><img src=".github/adto-readme.png" alt="AdTo: iOS SDK" width="800"></a>
+  <a href="https://adto.app/?utm_source=adto-ios&amp;utm_medium=readme"><img src=".github/adto-readme.png" alt="AdTo: iOS SDK" width="800"></a>
 </p>
 
 # AdTo for iOS
 
-With [AdTo](https://adto.app) you make links to your app. This SDK opens them on the right screen, also when
+With [AdTo](https://adto.app/?utm_source=adto-ios&utm_medium=readme) you make links to your app. This SDK opens them on the right screen, also when
 the user has to install the app first. It tells you which link brought each install, and it reports sign-ups,
 purchases and other events.
 
@@ -47,7 +47,7 @@ Versions** gets the newest commit.
 
 ### 1. Get your SDK key
 
-Sign up at [dashboard.adto.app](https://dashboard.adto.app/login) and pick a username. Your links will be on
+Sign up at [dashboard.adto.app](https://dashboard.adto.app/login?tab=signup&utm_source=adto-ios&utm_medium=readme) and pick a username. Your links will be on
 `YOUR_USERNAME.adto.app`. Your **SDK key** (`adto_pub_…`) is in **Dashboard → Settings → Developers → SDK keys**.
 
 Only the SDK key goes in the app. The account key (`adto_…`) is for servers and must stay secret. For debug
@@ -595,7 +595,7 @@ tap counts for one install. `isReinstall` can be `true` then, and that is fine.
 
 | What you see | Why | What to do |
 |---|---|---|
-| A tap opens Safari, not the app | iOS has not connected the domain with your app | Check the Team ID and the Associated Domains, then install the app again. Use our [file checker](https://adto.app/tools/aasa-validator). |
+| A tap opens Safari, not the app | iOS has not connected the domain with your app | Check the Team ID and the Associated Domains, then install the app again. Use our [file checker](https://adto.app/tools/aasa-validator?utm_source=adto-ios&utm_medium=readme). |
 | The app opens, but `linkClicks` gives nothing | The address did not reach the SDK, or it is not an AdTo link | Call `receive` in [all the places](#open-links), and list [your own domain](#your-own-link-domain) |
 | `linkResolution` is `nil` | Collection is off, or no answer came in time | Use `clickParams?.deepLink`, or call `resolveLink` |
 | A screen opens twice | Two loops run, or `getInitialLink` opens the link too | Open links from one place |
