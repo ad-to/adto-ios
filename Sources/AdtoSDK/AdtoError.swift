@@ -13,7 +13,8 @@ public struct AdtoError: Error, Sendable, Equatable {
     public static let api = Kind(name: "api")
     /// No answer from the server.
     public static let network = Kind(name: "network")
-    /// The SDK was used or set up wrongly, or could not save a choice.
+    /// The SDK was used or set up wrongly, could not save a choice, or was given a link
+    /// whose data is too large or nested too deep.
     public static let configuration = Kind(name: "configuration")
     /// A link could not be read.
     public static let linkResolution = Kind(name: "linkResolution")

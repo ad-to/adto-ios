@@ -35,7 +35,8 @@ For Flutter and React Native there are finished SDKs:
     until the SDK knows the account's settings.
 - Links that the app makes or reads: `createLink`, `createReferralLink` and `resolveLink`. They work
   before the first screen and with collection off. A key in an app can only make links when the
-  account allows it. A new link with all its data can have up to 1 MB.
+  account allows it. A new link belongs to the app that makes it, unless `appId` names another
+  one. With all its data it can have up to 1 MB.
 - The choice about collection. `setEnabled` saves it, and it counts at the next launch before
   anything else happens. After `setEnabled(false)` no report leaves the phone, and what was waiting
   is deleted.

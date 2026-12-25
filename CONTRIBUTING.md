@@ -86,11 +86,14 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   looked up while a newer one comes is reported after it. So events name the link with the highest
   number that the server has not refused, not the one that was reported last.
 - **No report names the install of another phone.** A backup brings the SDK's files along, so the
-  install id counts only when the file of the install was compared with this phone.
+  file of the install is compared with this phone, and one of another phone is dropped. When the
+  phone does not tell its date in time, a try to register keeps the file as it is.
 - **An answer without `x-request-id` is not from AdTo.** The sign-in page of a Wi-Fi network or a
   gateway says nothing about a link, whatever its status is.
 - **Data of a link is never cut.** `createLink` fails when the request is over 1 MB, or when the
   data is nested deeper than 32 levels. Only a number that JSON does not have is left out.
+- **A new link names this app** (`package_name` and `platform`), because an account can have several.
+  The app itself asks for the link, so this needs no consent and is read after a no too.
 - **A saved event stays as it is.** Its line in the file never changes, because another version of
   the SDK can have put keys into it that this one doesn't know.
 - **One install has one attempt id.** It is saved before the first request and stays the same in
