@@ -9,6 +9,7 @@ final class Core {
   let seams: Seams
   private(set) var slots = Slots()
   let serverClock: ServerClock
+  private(set) lazy var serverSettings = ServerSettings(core: self)
 
   /// Nil until the app has started the SDK.
   private(set) var config: AdtoConfig?
@@ -28,6 +29,7 @@ final class Core {
   func start(_ config: AdtoConfig) {
     self.config = config
     seams.log.setDebug(config.debugLogging)
+    serverSettings.load()
   }
 
   /// A problem of the start that the app should know about.
@@ -39,8 +41,14 @@ final class Core {
   func screenShown() {
     guard config != nil, !hasShownScreen else { return }
     hasShownScreen = true
-    if isEnabled { collectionOn(.screen) }
-    slots.links.linksReady()
+    guard isEnabled else { return slots.links.linksReady() }
+    // The settings come first: the install and the links depend on them.
+    let generation = generation
+    serverSettings.refresh { core in
+      // After a no and a new yes, that yes has started everything.
+      if core.canSend(generation) { core.collectionOn(.screen) }
+      core.slots.links.linksReady()
+    }
   }
 
   /// The app came back to the screen.
@@ -83,7 +91,10 @@ final class Core {
     let wasEnabled = isEnabled
     if isDenied { discardReportsThrough = linkArrivals }
     choice = true
-    if !wasEnabled, hasShownScreen { collectionOn(.yes) }
+    if !wasEnabled, hasShownScreen {
+      serverSettings.refresh()
+      collectionOn(.yes)
+    }
     return .success(())
   }
 
