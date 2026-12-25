@@ -13,6 +13,8 @@ public final class Adto: Sendable {
   private struct State {
     var isStarted = false
     var hasWarned = false
+    /// The app called `initialize`, and the SDK did not start.
+    var wasRefused = false
   }
 
   private let line: AdtoLine
@@ -49,6 +51,12 @@ public final class Adto: Sendable {
       if config.isUnprotected {
         return "AdTo was not initialized: baseUrl must begin with https://, except for a server on your own computer."
       }
+      // Last, because only an SDK that starts may leave its mark.
+      let identity = wrapper ?? SDKVersion.identity
+      let first = line.seams.mark.leave(identity)
+      if first != identity {
+        return "AdTo was not initialized: another AdTo SDK (\(first)) has already started in this app. Keep only one."
+      }
       state.isStarted = true
       // Inside the lock: no other call may get into the queue before this one.
       line.post { $0.core.start(config, wrapper: wrapper) }
@@ -59,6 +67,7 @@ public final class Adto: Sendable {
       starts?.observe(line)
       return
     }
+    state.withLock { $0.wasRefused = true }
     line.seams.log.warn(problem)
     line.post { $0.core.note(startError: problem) }
   }
@@ -74,11 +83,14 @@ public final class Adto: Sendable {
   /// For calls that return nothing: before the start they are dropped, with one
   /// warning for all of them.
   private func post(_ command: @escaping AdtoLine.Command) {
-    let warn = state.withLock { state in
-      defer { state.hasWarned = state.hasWarned || !state.isStarted }
-      return !state.isStarted && !state.hasWarned
+    let warning: String? = state.withLock { state in
+      guard !state.isStarted, !state.hasWarned else { return nil }
+      state.hasWarned = true
+      return state.wasRefused
+        ? "AdTo did not start, so its calls do nothing. startErrors in diagnostics() says why."
+        : "Call Adto.shared.initialize first. Until then the other calls do nothing."
     }
-    if warn { line.seams.log.warn("Call Adto.shared.initialize first. Until then the other calls do nothing.") }
+    if let warning { line.seams.log.warn(warning) }
     if isStarted { line.post(command) }
   }
 
@@ -106,7 +118,9 @@ public final class Adto: Sendable {
 
   // MARK: - Customer and events
 
-  /// Names the signed-in customer. A repeat with the same values sends nothing.
+  /// Names the signed-in customer. A repeat with the same values sends nothing. Only
+  /// the first one after `setEnabled(true)` turned collection on is sent once more: the
+  /// one from before can be too old by then, or an opt-out deleted it.
   public func identify(
     customerId: String, name: String? = nil, email: String? = nil, phone: String? = nil,
     gender: AdtoGender? = nil, signInMethod: AdtoSignInMethod? = nil
@@ -222,7 +236,9 @@ public final class Adto: Sendable {
   /// Nil if it is not an AdTo link.
   ///
   /// Before the first screen it waits for that. In a process that never shows one it
-  /// does not return, unless the caller's task is cancelled; then it is nil.
+  /// does not return, unless the caller's task is cancelled; then it is nil. At most 50
+  /// links wait for the first screen or for the account's settings: a newer one takes the
+  /// place of the oldest, for which this then answers nil although it is an AdTo link.
   public func handleUrl(_ url: URL) async -> AdtoLinkClick? {
     guard isStarted else { return nil }
     let url = url.absoluteString
@@ -248,8 +264,9 @@ public final class Adto: Sendable {
   }
 
   /// The install's attribution, from memory or the server. Nil if the server
-  /// knows no install. Throws `AdtoError`, or `CancellationError` when the
-  /// caller's task is cancelled.
+  /// knows no install. While collection is off the server is not asked, so it is
+  /// nil unless this launch has the answer already. Throws `AdtoError`, or
+  /// `CancellationError` when the caller's task is cancelled.
   public func getAttributionData() async throws -> AdtoInstall? {
     try requireStart()
     return try await reply(from: line) { $0.core.slots.insight.attribution($1) }
@@ -285,7 +302,12 @@ public final class Adto: Sendable {
 
   // MARK: - Diagnostics
 
-  /// What is set up wrongly: start errors, key, bundle id, URL schemes.
+  /// What is set up wrongly: start errors, key, bundle id, URL schemes, link domains.
+  ///
+  /// Sends nothing, so it works with collection off too. It compares the app with the
+  /// settings that the SDK last got from the server, and says so when there are none:
+  /// the SDK asks for them after the first screen. When they are on their way this
+  /// waits for them, up to 2.5 seconds.
   public func diagnostics() async -> AdtoDiagnostics {
     await answer(from: line) { $0.core.diagnostics($1) }
       ?? AdtoDiagnostics(startErrors: [], warnings: ["The check was cancelled."])

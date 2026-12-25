@@ -56,17 +56,23 @@ final class ServerSettings {
     return { await settings()?.username }
   }
 
-  /// As the server has them now, or else the last ones.
-  func latest() -> Job<SdkSettings?> {
-    let settings = fetch()
-    let last = current
-    return { await settings.value() ?? last }
+  /// Ends when the request that is on its way has ended, or after `firstWaitMs`. Then
+  /// `current` is as new as it gets. At once when there is none: this starts no request.
+  func runningRequest() -> Job<Void> {
+    guard waiting[core.generation] != nil else { return {} }
+    let settings = Answer<SdkSettings>()
+    waiting[core.generation]?.append(settings)
+    let end = limited(settings, ms: Self.firstWaitMs)
+    return { _ = await end() }
   }
 
   // MARK: - The request
 
   private func wait(ms: Int64) -> Job<SdkSettings?> {
-    let settings = fetch()
+    limited(fetch(), ms: ms)
+  }
+
+  private func limited(_ settings: Answer<SdkSettings>, ms: Int64) -> Job<SdkSettings?> {
     let limit = core.seams.scheduler.after(ms) { settings.give(nil) }
     return {
       let settings = await settings.value()
@@ -114,7 +120,9 @@ final class ServerSettings {
         return settings.appID.isEmpty ? nil : settings
       }
     } catch {
-      line.seams.log.debug("The app settings were not refreshed: \(error.message)")
+      // Not the message, which can be the server's own text.
+      let end = error.statusCode.map { "HTTP \($0)" } ?? "no answer"
+      line.seams.log.debug("The app settings were not refreshed (\(end))")
       return nil
     }
   }

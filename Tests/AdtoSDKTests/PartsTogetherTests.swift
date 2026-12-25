@@ -3,7 +3,7 @@ import XCTest
 @testable import AdtoSDK
 
 /// The install, the events and the links with each other, not with small parts in their
-/// place. Only the reports of links have one, because they are not built yet.
+/// place.
 final class PartsTogetherTests: XCTestCase {
   private static let events = "/api/v1/events"
   private static let id = "00000002-0000-4000-8000-000000000000"
@@ -64,7 +64,7 @@ final class PartsTogetherTests: XCTestCase {
 
   func testALinkThatOpenedTheAppBeforeTheInstallIsAnsweredIsReported() async {
     for reply in [FakeServer.Reply.wire("install-verdict-organic"), .error(400, "no")] {
-      let h = Harness(wiring: .installAndStandIns)
+      let h = Harness()
       h.server.reply(to: FakeServer.installs, reply)
       let answer = h.server.holdAnswers(to: FakeServer.installs)
       let listener = LinkListener(h)

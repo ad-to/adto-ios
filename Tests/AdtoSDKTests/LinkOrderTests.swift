@@ -211,6 +211,65 @@ final class LinkOrderTests: XCTestCase {
     XCTAssertEqual(listener.slugs, ["spring", "summer"], "and not delivered again")
   }
 
+  /// The parked link waits for its account longer than the yes for the settings. The
+  /// later ones wait with it.
+  func testLinksAfterAYesAreReportedAfterTheParkedOnes() async throws {
+    for answer in [FakeServer.Reply.wire("sdk-config", delayMs: 3_000), .fails(.connection)] {
+      h = Harness(wiring: .standIns)
+      let listener = LinkListener(h)
+      await h.start(Self.ownDomain, enabled: false)
+      h.adto.receive(Self.ownLink)
+      await h.sceneActive()
+      let settings = h.server.holdAnswers(to: "/api/v1/sdk-config")
+      h.server.reply(to: "/api/v1/sdk-config", answer)
+      try await h.adto.setEnabled(true)
+      h.adto.receive(Harness.link("summer"))
+      await h.advance(2_500)
+      XCTAssertEqual(h.reported("clicks"), [])
+      await h.receive("autumn")
+      let inApp = h.handleUrl("winter")
+      await h.settle()
+      XCTAssertEqual(h.reported("clicks") + h.reported("app-opens"), [])
+      XCTAssertEqual(listener.slugs, ["spring"])
+      // The account comes, or nobody waits for it any longer.
+      if answer.failure == nil { settings.release() }
+      await h.advance(1_500)
+      XCTAssertEqual(h.reported("clicks"), ["spring", "summer", "autumn"])
+      XCTAssertEqual(h.reported("app-opens"), ["spring", "summer", "autumn", "winter"])
+      XCTAssertEqual(listener.slugs, ["spring", "summer", "autumn", "winter"])
+      XCTAssertTrue(inApp.isDone)
+      let open = await h.core { $0.state.lastOpen?.slug }
+      XCTAssertEqual(open, "winter")
+      await h.receive("later")
+      XCTAssertEqual(listener.slugs.last, "later", "nothing waits any more")
+    }
+  }
+
+  func testANoLetsTheLinksGoThatWaitForParkedOnes() async throws {
+    for thenYes in [false, true] {
+      h = Harness(wiring: .standIns)
+      let listener = LinkListener(h)
+      await h.start(Self.ownDomain, enabled: false)
+      h.adto.receive(Self.ownLink)
+      await h.sceneActive()
+      _ = h.server.holdAnswers(to: "/api/v1/sdk-config")
+      try await h.adto.setEnabled(true)
+      await h.advance(2_500)
+      await h.receive("summer")
+      XCTAssertEqual(listener.slugs, ["spring"])
+      await h.core { core in
+        _ = core.setEnabled(false)
+        if thenYes { _ = core.setEnabled(true) }
+      }
+      await h.settle()
+      XCTAssertEqual(listener.slugs, ["spring", "summer"], "at once")
+      await h.advance(10_000)
+      await h.receive("autumn")
+      XCTAssertEqual(listener.slugs, ["spring", "summer", "autumn"])
+      XCTAssertEqual(h.reported("clicks"), thenYes ? ["autumn"] : [])
+    }
+  }
+
   func testAReportNamesTheAccount() async throws {
     let reports = StuckReports()
     h = Harness(wiring: reports.wiring)
@@ -365,7 +424,7 @@ final class LinkOrderTests: XCTestCase {
       await h.settle()
       XCTAssertEqual(listener.slugs, ["parked", "spring", "summer"])
       XCTAssertEqual(listener.clicks.map(\.isResolved), [false, true, true])
-      XCTAssertEqual(listener.clicks[1].username, "acme")
+      XCTAssertEqual(listener.clicks.map(\.username), ["demo", "acme", "demo"])
       XCTAssertTrue(inApp.isDone)
       XCTAssertEqual(h.reported("clicks"), ["parked", "spring"])
       XCTAssertEqual(h.reported("app-opens"), ["parked", "spring", "summer"])

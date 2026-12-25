@@ -20,7 +20,8 @@ final class AdtoTests: XCTestCase {
     XCTAssertNil(first)
     XCTAssertNil(handled)
     XCTAssertFalse(isEnabled)
-    XCTAssertEqual(h.log.warnings.count, 1)
+    XCTAssertEqual(
+      h.log.warnings, ["Call Adto.shared.initialize first. Until then the other calls do nothing."])
 
     await h.start()
     h.adto.trackEvent("late")
@@ -69,7 +70,14 @@ final class AdtoTests: XCTestCase {
     var isEnabled = await h.adto.isEnabled()
     XCTAssertFalse(isEnabled)
     let diagnostics = await h.adto.diagnostics()
-    XCTAssertEqual(diagnostics.startErrors, ["AdTo was not initialized: the API key is empty."])
+    let problem = "AdTo was not initialized: the API key is empty."
+    XCTAssertEqual(diagnostics.startErrors, [problem])
+    // `initialize` was called, so the app is not told to call it.
+    h.adto.trackEvent("a")
+    h.adto.trackEvent("b")
+    XCTAssertEqual(
+      h.log.warnings,
+      [problem, "AdTo did not start, so its calls do nothing. startErrors in diagnostics() says why."])
     await h.start()
     isEnabled = await h.adto.isEnabled()
     XCTAssertTrue(isEnabled)

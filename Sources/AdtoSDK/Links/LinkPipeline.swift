@@ -31,7 +31,7 @@ final class LinkPipeline: LinkSlot {
   }
 
   private unowned let core: Core
-  private let reports: any LinkReports
+  let reports: any LinkReports
   private let delivery: LinkDelivery
 
   private var isReady = false
@@ -47,6 +47,9 @@ final class LinkPipeline: LinkSlot {
   private var asked: [Int: OpenedLink] = [:]
   /// Links that came before the user's choice. A yes reports them, a no does not.
   private var parked: [NamedLink] = []
+  /// Parked links wait for the account's name before they are reported. Later links
+  /// wait for them, so that every link is reported in its order.
+  private var isReportingParked = false
 
   init(_ core: Core, reports: any LinkReports) {
     self.core = core
@@ -79,9 +82,9 @@ final class LinkPipeline: LinkSlot {
 
   /// Opens the links that wait, unless there is still something to wait for. After
   /// a yes that is the settings: they name the account's own link domains, and
-  /// before them nothing may be reported or asked.
+  /// before them nothing may be reported or asked. Then it is the parked links.
   private func openEarly() {
-    guard isReady, core.isCollecting || !core.isEnabled else { return }
+    guard isReady, !isReportingParked, core.isCollecting || !core.isEnabled else { return }
     let links = early
     early = []
     for link in links { open(link) }
@@ -244,11 +247,17 @@ final class LinkPipeline: LinkSlot {
       return reportParked(links, account: "", generation: generation)
     }
     // All of them wait, so that they are reported in their order.
-    withAccount { $0.reportParked(links, account: $1, generation: generation) }
+    isReportingParked = true
+    withAccount { pipeline, account in
+      // A no has let the later links go already.
+      guard pipeline.core.canSend(generation) else { return }
+      pipeline.reportParked(links, account: account, generation: generation)
+      pipeline.isReportingParked = false
+      pipeline.openEarly()
+    }
   }
 
   private func reportParked(_ links: [NamedLink], account: String, generation: Int) {
-    guard core.canSend(generation) else { return }
     for var link in links {
       if link.name.username.isEmpty { link.name.username = account }
       reports.report(link, generation: generation)
@@ -257,6 +266,7 @@ final class LinkPipeline: LinkSlot {
 
   func collectionOff() {
     parked = []
+    isReportingParked = false
     // The app does not wait for settings that are not coming.
     openEarly()
   }

@@ -143,6 +143,7 @@ struct Seams: Sendable {
   var files: any StateFiles
   var device: any DeviceAccess
   var log: any Logger
+  var mark: any SDKMark = EnvironmentMark()
 }
 
 extension Seams {
