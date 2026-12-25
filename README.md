@@ -8,7 +8,7 @@ The native iOS SDK for [AdTo](https://adto.app): deep links and install attribut
 written in Swift.
 
 **Not ready to use.** The API is there and an app compiles with it, but most of what is behind it
-is missing: no install, event or link is reported yet, and there is no release.
+is missing: it registers installs, but no event or link is reported yet, and there is no release.
 
 For Flutter and React Native there are finished SDKs:
 [flutter_adto](https://github.com/ad-to/flutter_adto) and
@@ -27,9 +27,15 @@ For Flutter and React Native there are finished SDKs:
 - The start: before the user sees the app, only events of an install that is already registered are
   sent. With the first screen the SDK asks for the account's settings. Events that the Flutter SDK
   left on the phone are sent.
-- Inside the package, not yet for apps: the device layer, which reads the app version, install
-  dates, device id, pasteboard, Apple Ads token, connection type, model, screen and language, and
-  keeps the SDK's files out of backups.
+- The install: it is registered once, with the first screen, and tried again when that fails.
+  `installs` and `currentInstall` give the server's answer. An app that comes from the Flutter SDK
+  keeps its install. The link on the pasteboard and the Apple Ads token are not sent yet, so the
+  server cannot always tell which link brought the install.
+- Once a day the server hears that the phone was active, if the app lets the SDK collect the device
+  id.
+- Inside the package: the device layer, which reads the app version, install dates, device id,
+  connection type, model, screen and language for the install, and keeps the SDK's files out of
+  backups. It can also read the pasteboard and the Apple Ads token, which nothing uses yet.
 - Also inside the package: signed requests to the server with their limits and clock correction, the
   queue that keeps events until they are sent, and the rules that decide which addresses are AdTo
   links. No call of an app puts an event into the queue yet.

@@ -14,6 +14,7 @@ Never report a security problem in public. Write to hello@adto.app with `SECURIT
 | `Sources/AdtoSDK/Internal/` | `AdtoLine` runs the SDK's work in order, `Core` holds its state, answers for the choice about collection and starts the parts behind it. `Seams.swift` has the protocols for everything outside, `Slots.swift` those for the parts behind `Core`. `Waits.swift` has the waits that an opt-out ends, `AppStarts.swift` tells when the user sees the app. `Wire.swift` reads the server's answers |
 | `Sources/AdtoSDK/Network/` | `ApiClient` signs and sends requests, `ServerClock` corrects the phone's clock, `RetryPolicy` says what is sent again, `UrlSessionTransport` is the real network |
 | `Sources/AdtoSDK/Settings/` | The account's settings: the model, the saved copy and the request |
+| `Sources/AdtoSDK/Install/` | `InstallRegistrar` registers the install and says when it is tried again, `InstallStateStore` keeps how far that is, `InstallBody` says what is sent, `DevicePing` counts the active days |
 | `Sources/AdtoSDK/Events/` | `EventQueue` keeps events on the phone until they are sent, `EventSender` sends a batch |
 | `Sources/AdtoSDK/Links/` | Which addresses are AdTo links, and which came twice |
 | `Sources/AdtoSDK/Device/` | The device layer. `DeviceAccess` is the protocol, `SystemDevice` the real phone, `DeviceValues` what several reports share |
@@ -21,7 +22,7 @@ Never report a security problem in public. Write to hello@adto.app with `SECURIT
 | `Sources/AdtoShared/Copied/` | **Copied from flutter_adto. Do not edit here.** Swift 5 language mode |
 | `Sources/AdtoShared/SharedReads.swift` | Passes calls on to the copied files, whose types are internal |
 | `Tests/AdtoSDKTests/` | Tests that need no iPhone. They run on macOS and on the simulator |
-| `Tests/AdtoSDKTests/Support/` | The fake server, clock, disk and phone, and `Harness`, which puts the whole SDK on them. `StandIns` are small parts behind `Core`, for the tests of what `Core` gives them. `BehaviourFile` and `BehaviourRun` run the shared cases. `LocalServer` is a real server on this machine, for the tests of the real network |
+| `Tests/AdtoSDKTests/Support/` | The fake server, clock, disk and phone, and `Harness`, which puts the whole SDK on them. `StandIns` are small parts behind `Core`, for the tests of what `Core` gives them. `InstallSupport` has what the tests of the install share. `BehaviourFile` and `BehaviourRun` run the shared cases. `LocalServer` is a real server on this machine, for the tests of the real network |
 | `Tests/Shared/`, `Tests/Fixtures/` | **Copied from flutter_adto. Do not edit here.** |
 | `Tests/BehaviourCases/` | **Copied from flutter_adto. Do not edit here.** What every AdTo SDK must do, as cases. The commit is in `source.txt` |
 | `Tests/FlutterState/` | Files that the Flutter SDK wrote, for the test that this SDK goes on from them |
@@ -76,6 +77,9 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   changes, until the file can be read or the app gives an answer.
 - **A saved event stays as it is.** Its line in the file never changes, because another version of
   the SDK can have put keys into it that this one doesn't know.
+- **One install has one attempt id.** It is saved before the first request and stays the same in
+  every try, also after a request that was not sent: the phone can't always know that. A new id
+  would count the install twice. What the server answered is saved after a no too.
 - **The body of a request is made on the line, in the step that signs it** (`ApiCall.body`), so it
   carries the install id and the times of that moment.
 - **Logs and errors name nobody:** no link, id, key or value of the app.
