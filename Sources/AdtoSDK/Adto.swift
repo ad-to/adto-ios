@@ -28,9 +28,13 @@ public final class Adto: Sendable {
   /// or in the `init()` of your SwiftUI `App`. Returns at once and never throws;
   /// problems show in `diagnostics()`.
   public func initialize(_ config: AdtoConfig) {
-    let problem: String? = state.withLock { state in
+    var config = config
+    // A key that was read from a file can end with a new line. The server signs
+    // with the key alone.
+    config.apiKey = config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+    let problem: String? = state.withLock { [config] state in
       if state.isStarted { return "AdTo is already initialized. The second call to initialize was ignored." }
-      if config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      if config.apiKey.isEmpty {
         return "AdTo was not initialized: the API key is empty."
       }
       state.isStarted = true

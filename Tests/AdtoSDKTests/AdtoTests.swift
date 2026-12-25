@@ -75,6 +75,14 @@ final class AdtoTests: XCTestCase {
     XCTAssertTrue(isEnabled)
   }
 
+  /// A key from a file. The server signs with the key alone.
+  func testSpaceAroundTheKeyIsNotPartOfIt() async {
+    let h = Harness()
+    await h.start(AdtoConfig(apiKey: " adto_pub_abc\n"))
+    let key = await h.core { $0.config?.apiKey }
+    XCTAssertEqual(key, "adto_pub_abc")
+  }
+
   func testDiagnosticsJoinTheStartErrorsAndTheWarnings() async throws {
     let log = SlotLog()
     let h = Harness(wiring: log.wiring)
