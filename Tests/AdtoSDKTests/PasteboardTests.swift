@@ -134,8 +134,8 @@ final class PasteboardTests: XCTestCase {
     await h.core { $0.slots.install.recover(Claims.id) }
     await h.settle()
     XCTAssertEqual(h.server.installs.count, 2)
-    XCTAssertNotNil(h.server.installs[1]["recovered_from"])
-    XCTAssertNil(h.server.installs[1]["clipboard_url"])
+    XCTAssertNotNil(h.server.installs.dropFirst().first?["recovered_from"])
+    XCTAssertNil(h.server.installs.dropFirst().first?["clipboard_url"])
     // Nor when it goes on in the next launch.
     h.server.reply(to: FakeServer.installs, .error(400, "no"))
     h.disk[.install] = SavedInstall.text("failed", agoMs: 1_000, ["recovered_from": .string("lost")])
@@ -277,7 +277,7 @@ final class PasteboardTests: XCTestCase {
       if isAnswered { question.release() }
       await h.advance(30_000)
       XCTAssertEqual(h.server.installs.count, 3)
-      XCTAssertEqual(h.server.installs[2]["clipboard_url"], isAnswered ? .string(Self.link) : nil)
+      XCTAssertEqual(h.server.installs.dropFirst(2).first?["clipboard_url"], isAnswered ? .string(Self.link) : nil)
       XCTAssertEqual(h.device.count(of: .pasteboardLink), 1)
       question.release()
       await h.settle()
