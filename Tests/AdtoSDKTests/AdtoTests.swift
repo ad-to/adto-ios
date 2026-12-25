@@ -83,6 +83,32 @@ final class AdtoTests: XCTestCase {
     XCTAssertEqual(key, "adto_pub_abc")
   }
 
+  /// As soon as the SDK counts as started, other threads put their calls into
+  /// the queue. So the start must be in it by then.
+  func testNoCallGetsIntoTheQueueBeforeTheStart() async {
+    let log = SlotLog()
+    let h = Harness(wiring: log.wiring)
+    await h.settle()
+    let overtook = Locked<Bool?>(nil)
+    let posted = Answer<Void>()
+    // Runs inside `initialize`, at the moment when it posts the start.
+    h.jobs.onNextReady { [adto = h.adto] in
+      let isThrough = DispatchSemaphore(value: 0)
+      DispatchQueue.global().async {
+        adto.trackEvent("from another thread")
+        isThrough.signal()
+        posted.give(())
+      }
+      let result = isThrough.wait(timeout: .now() + 0.3)
+      overtook.withLock { $0 = result == .success }
+    }
+    h.adto.initialize(Harness.config)
+    XCTAssertEqual(overtook.withLock { $0 }, false, "a call went on while the start was not yet in the queue")
+    await posted.value()
+    await h.settle()
+    XCTAssertEqual(log.entries, ["event from another thread"])
+  }
+
   func testDiagnosticsJoinTheStartErrorsAndTheWarnings() async throws {
     let log = SlotLog()
     let h = Harness(wiring: log.wiring)

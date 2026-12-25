@@ -34,6 +34,10 @@ final class TestJobs: JobRunner {
 
   /// While paused: runs what became ready first. False when nothing is ready.
   func step() -> Bool { queue.step() }
+
+  /// Runs `action` once, when something becomes ready next: on the thread that
+  /// made it ready, and before that thread goes on.
+  func onNextReady(_ action: @escaping @Sendable () -> Void) { queue.onNextReady(action) }
 }
 
 private protocol ReadyQueue: Sendable {
@@ -41,6 +45,7 @@ private protocol ReadyQueue: Sendable {
   func settle() async
   func setPaused(_ isPaused: Bool)
   func step() -> Bool
+  func onNextReady(_ action: @escaping @Sendable () -> Void)
 }
 
 @available(macOS 15, iOS 18, *)
@@ -50,6 +55,7 @@ private final class OneThread: TaskExecutor, ReadyQueue {
     var isRunning = false
     var isPaused = false
     var waiting: [CheckedContinuation<Void, Never>] = []
+    var onNextReady: (@Sendable () -> Void)?
 
     /// True when the caller must start the thread.
     mutating func wantsThread() -> Bool {
@@ -68,10 +74,12 @@ private final class OneThread: TaskExecutor, ReadyQueue {
 
   func enqueue(_ job: consuming ExecutorJob) {
     let job = UnownedJob(job)
-    let begin = state.withLock { state in
+    let (begin, action) = state.withLock { state in
       state.ready.append(job)
-      return state.wantsThread()
+      defer { state.onNextReady = nil }
+      return (state.wantsThread(), state.onNextReady)
     }
+    action?()
     if begin { thread.async { self.runAll() } }
   }
 
@@ -104,6 +112,10 @@ private final class OneThread: TaskExecutor, ReadyQueue {
       }
       if isDone { waiter.resume() }
     }
+  }
+
+  func onNextReady(_ action: @escaping @Sendable () -> Void) {
+    state.withLock { $0.onNextReady = action }
   }
 
   func setPaused(_ isPaused: Bool) {
