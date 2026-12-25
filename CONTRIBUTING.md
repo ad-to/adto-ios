@@ -70,6 +70,8 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   again directly before it sends. Until something of its body has left, or for a request without a
   body until the answer, a no still stops it. A job sleeps with `line.sleep` and reads the phone
   with `line.read`: a no ends both, and the job goes on so that it can save how its work ended.
+  A no that could not be saved is tried again at each return to the app, and until then no yes
+  counts.
 - **A choice that can't be read is not "nothing saved".** Collection is off then, and no file
   changes, until the file can be read or the app gives an answer.
 - **A saved event stays as it is.** Its line in the file never changes, because another version of

@@ -111,6 +111,59 @@ final class ConsentStorageTests: XCTestCase {
     XCTAssertFalse(sentEvents.contains("before"))
   }
 
+  /// The app may never ask again, and the next launch would find the old yes.
+  func testANoThatCouldNotBeSavedIsTriedAgainWhenTheAppComesBack() async {
+    h.disk[.sdkState] = Self.savedCustomer
+    await h.open()
+    h.adto.trackEvent("before")
+    await h.settle()
+    h.disk.failWrites(of: .sdkState)
+    var error = await answer(false)
+    XCTAssertNotNil(error)
+    h.server.forgetRequests()
+
+    await h.becameActive()
+    XCTAssertEqual(savedChoice, true, "it still can't be saved")
+    error = await answer(true)
+    XCTAssertEqual(error, "Could not save the collection opt-out")
+    await assertSilent()
+
+    h.disk.failWrites(of: .sdkState, false)
+    await h.becameActive()
+    XCTAssertEqual(h.disk[.sdkState], #"{"enabled":false,"install_id":"kept"}"#)
+    XCTAssertNil(h.disk[.logout])
+    await assertSilent()
+    h.disk.forgetOperations()
+    await h.becameActive()
+    XCTAssertEqual(h.disk.operations, [], "it is done")
+    await assertTheNextLaunchIsOff()
+  }
+
+  /// The same for events that the no could not delete. After that a yes counts.
+  func testAYesCountsOnceAReturnHasFinishedTheNo() async {
+    for fails in ["save", "delete"] {
+      await h.open()
+      h.adto.trackEvent("before")
+      await h.settle()
+      h.disk.failWrites(of: .sdkState, fails == "save")
+      h.disk.failDeletes(of: .eventQueue, fails == "delete")
+      var error = await answer(false)
+      XCTAssertNotNil(error, fails)
+      h.disk.failWrites(of: .sdkState, false)
+      h.disk.failDeletes(of: .eventQueue, false)
+      await h.becameActive()
+      XCTAssertEqual(h.disk.events, [], fails)
+      let isOff = await isEnabled()
+      XCTAssertFalse(isOff, "\(fails): only the app turns it on")
+      error = await answer(true)
+      XCTAssertNil(error, fails)
+      await track("new_event")
+      XCTAssertTrue(sentEvents.contains("new_event"), fails)
+      XCTAssertFalse(sentEvents.contains("before"), fails)
+      await h.relaunch()
+    }
+  }
+
   /// The disk still says yes, so the next launch collects. It must not go on with
   /// the customer who said no, or with what they did.
   func testTheLaunchAfterANoThatCouldNotBeSavedKnowsNoCustomer() async {

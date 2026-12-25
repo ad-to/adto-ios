@@ -71,6 +71,7 @@ final class Core {
   func foreground() {
     guard hasShownScreen else { return }
     if isCollecting { slots.install.foreground() }
+    if unfinishedOptOut != nil { unfinishedOptOut = turnOff() }
     if readChoiceAgain(), isEnabled { collectWithSettings(.reread) }
     queue.readAgain()
   }
@@ -141,7 +142,8 @@ final class Core {
   /// Goes up at every opt-out. Work that started under an older one may not send.
   private(set) var generation = 0
   /// A no that could not be saved, or whose events could not be deleted. A yes
-  /// would send them, so it fails until a no has done all of its work.
+  /// would send them, so it fails until a no has done all of its work. Each return
+  /// to the app tries that again.
   private var unfinishedOptOut: AdtoError?
 
   /// Until the app gives an answer the config decides.
