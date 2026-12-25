@@ -46,6 +46,27 @@ final class LinkEntryTests: XCTestCase {
     XCTAssertTrue(inApp.isDone)
   }
 
+  /// A process that never shows a screen must not collect links without end.
+  func testTheFiftyNewestLinksWaitForTheScreen() async throws {
+    let listener = LinkListener(h)
+    await h.start()
+    let initial = h.initialLink()
+    await h.receive("launch")
+    let inApp = h.handleUrl("inapp")
+    await h.settle()
+    for number in 1...48 { await h.receive("link\(number)") }
+    XCTAssertFalse(initial.isDone)
+    await h.receive("link49")
+    XCTAssertTrue(initial.isDone, "it is not known any more")
+    XCTAssertFalse(inApp.isDone)
+    await h.receive("link50")
+    XCTAssertTrue(inApp.isDone)
+    let answers = [try await initial.value(), try await inApp.value()]
+    XCTAssertEqual(answers, [nil, nil])
+    await h.sceneActive()
+    XCTAssertEqual(listener.slugs, (1...50).map { "link\($0)" })
+  }
+
   /// A no counts for the links that came before it, and the app gets them.
   func testANoAndAYesWhileLinksWait() async throws {
     let settings = h.server.holdAnswers(to: "/api/v1/sdk-config")

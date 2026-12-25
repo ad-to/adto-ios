@@ -11,6 +11,8 @@ final class LinkPipeline: LinkSlot {
   static let launchWaitMs: Int64 = 1_500
   /// The oldest ones make room.
   static let maxParked = 10
+  /// The same for links that nothing can be done with yet.
+  static let maxEarly = 50
 
   private struct Entered {
     var link: LinkArrival
@@ -66,6 +68,13 @@ final class LinkPipeline: LinkSlot {
   private func enter(_ link: LinkArrival, _ answer: Answer<AdtoLinkClick>?) {
     early.append(Entered(link: link, atMs: core.seams.clock.monoMs(), answer: answer))
     openEarly()
+    if early.count > Self.maxEarly { drop(early.removeFirst()) }
+  }
+
+  /// Whoever waits for the link still gets an answer.
+  private func drop(_ entered: Entered) {
+    if case .entered(entered.link.number) = launch { setLaunch(nil) }
+    entered.answer?.give(nil)
   }
 
   /// Opens the links that wait, unless there is still something to wait for. After
