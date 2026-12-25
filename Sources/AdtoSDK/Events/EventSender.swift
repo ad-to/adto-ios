@@ -15,7 +15,13 @@ extension Core {
       let install = await line.run { line in
         line.core.isCollecting ? line.core.slots.install.beforeEvents(generation: generation) : nil
       }
-      if let install { _ = await line.seams.within(Self.installWaitMs) { await install() } }
+      var isInstallStuck = false
+      if let install {
+        let end: Void? = await line.seams.within(Self.installWaitMs) {
+          await line.read(generation: generation) { await install() }
+        }
+        isInstallStuck = end == nil
+      }
       let id = await line.run { $0.core.device.deviceID(generation: generation) }
       let deviceID = await line.seams.within(Self.deviceIDWaitMs, id)
       let sentInstallID = Locked(String?.none)
@@ -34,13 +40,20 @@ extension Core {
         origin: .sdk(generation: generation), isSentAgain: false)
       guard let response = try? await ApiClient(line).send(call) else { return .keep }
       let installID = sentInstallID.withLock { $0 }
-      return await line.run { $0.core.batchEnded(response, installID: installID, generation: generation) }
+      return await line.run { [isInstallStuck] line in
+        line.core.batchEnded(
+          response, installID: installID, isInstallStuck: isInstallStuck, generation: generation)
+      }
     }
   }
 
   /// - Parameter sentID: the install that the batch named. There can be another one
   ///   by now.
-  private func batchEnded(_ response: HttpResponse, installID sentID: String?, generation: Int) -> BatchOutcome {
+  /// - Parameter isInstallStuck: the batch gave up its wait for the install, whose
+  ///   try may still be running. A second one beside it could register twice.
+  private func batchEnded(
+    _ response: HttpResponse, installID sentID: String?, isInstallStuck: Bool, generation: Int
+  ) -> BatchOutcome {
     guard (200..<300).contains(response.status) else {
       guard RetryPolicy.dropsEvents(status: response.status) else { return .keep }
       seams.log.debug("The server refused a batch of events for good (HTTP \(response.status))")
@@ -55,7 +68,7 @@ extension Core {
     guard isCollecting else { return .accepted }
     if let sentID {
       if answer?["action"]?.string == "reregister" { slots.install.recover(sentID) }
-    } else if installID == nil {
+    } else if installID == nil, !isInstallStuck {
       // The connection works, so a failed install can be tried again.
       slots.install.retry(force: true)
     }

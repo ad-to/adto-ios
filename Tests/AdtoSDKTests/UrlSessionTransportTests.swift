@@ -149,7 +149,8 @@ final class UrlSessionTransportTests: XCTestCase {
     let server = try await LocalServer { _, _ in .silence }
     let began = SystemClock().monoMs()
     let error = await failure(request("\(server.url)/a", timeoutMs: 300))
-    XCTAssertEqual(error, .timedOut)
+    // The system has the same limit and can be first, with its own text.
+    XCTAssertEqual(error?.kind, .timeout)
     XCTAssertTrue((300..<5_000).contains(SystemClock().monoMs() - began))
     XCTAssertEqual(server.requests.count, 1)
   }

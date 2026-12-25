@@ -19,8 +19,9 @@ protocol InstallSlot: AnyObject {
   /// Collection is on and a screen was shown: register the install if that is
   /// still open, and count the day.
   func collectionOn(_ cause: CollectionCause)
-  /// Part of the opt-out command. Ends timers and waits, not the job that has
-  /// to write down how its try ended.
+  /// Part of the opt-out command, which runs again at each return to the app while
+  /// a no could not be saved: so this can come more than once. Ends timers and
+  /// waits, not the job that has to write down how its try ended.
   func collectionOff()
   /// The app came back to the screen, while collection is on.
   func foreground()

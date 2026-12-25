@@ -143,6 +143,29 @@ final class EventSenderTests: XCTestCase {
     XCTAssertTrue(flush.isDone)
     XCTAssertEqual(sent(h).count, 1)
     XCTAssertEqual(h.disk.events, [])
+    XCTAssertFalse(log.entries.contains("retry true"), "its try may still be running")
+  }
+
+  /// The app that called `flush` hears at the no, and what comes after a new yes does
+  /// not stand behind the old batch.
+  func testANoEndsTheWaitForTheInstall() async throws {
+    let log = SlotLog()
+    let never = Hold()
+    let h = Harness(
+      wiring: Wiring { core in Slots(install: Install(log, core, wait: never), telemetry: StandInTelemetry(core)) })
+    await h.open()
+    h.adto.trackEvent("a")
+    let flush = h.call { await $0.flush() }
+    await h.advance(10_000)
+    try await h.adto.setEnabled(false)
+    await h.settle()
+    XCTAssertTrue(flush.isDone)
+    XCTAssertEqual(sent(h).count, 0)
+    try await h.adto.setEnabled(true)
+    h.adto.trackEvent("b")
+    _ = h.call { await $0.flush() }
+    await h.advance(45_000)
+    XCTAssertEqual(sent(h).map { $0["event_name"] }, [.string("b")])
   }
 
   // MARK: - The clock
