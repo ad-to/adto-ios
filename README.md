@@ -20,8 +20,9 @@ For Flutter and React Native there are finished SDKs:
 - The choice about collection. `setEnabled` saves it, and it counts at the next launch before
   anything else happens. After `setEnabled(false)` no report leaves the phone, and what was waiting
   is deleted.
-- The start: nothing is sent before the user sees the app. With the first screen the SDK asks for
-  the account's settings. Events that the Flutter SDK left on the phone are sent.
+- The start: before the user sees the app, only events of an install that is already registered are
+  sent. With the first screen the SDK asks for the account's settings. Events that the Flutter SDK
+  left on the phone are sent.
 - Inside the package, not yet for apps: the device layer, which reads the app version, install
   dates, device id, pasteboard, Apple Ads token, connection type, model, screen and language, and
   keeps the SDK's files out of backups.

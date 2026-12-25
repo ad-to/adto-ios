@@ -96,8 +96,8 @@ final class Core {
 
   private func collectionOn(_ cause: CollectionCause) {
     isCollecting = true
-    // The install first: a batch of events waits for the try that runs, so that
-    // it can carry the install id.
+    // All in one command: a batch of events looks for a try to register the install
+    // only after it, and waits for that try, so that it can carry the install id.
     slots.install.collectionOn(cause)
     queue.start()
     slots.links.collectionOn(cause)
