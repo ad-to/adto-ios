@@ -32,18 +32,22 @@ final class LinkEntryTests: XCTestCase {
     XCTAssertEqual(listener.clicks.first.map { IsoTime.ms($0.receivedAt) }, arrivedAtMs, "when it came")
   }
 
-  func testAStartInTheBackgroundReportsNoLink() async {
-    let listener = LinkListener(h)
-    await h.start()
-    h.connect("spring")
-    let inApp = h.handleUrl("summer")
-    await h.advance(120_000)
-    XCTAssertEqual(h.server.lines, [])
-    XCTAssertEqual(listener.slugs, [])
-    XCTAssertFalse(inApp.isDone)
-    await h.sceneActive()
-    XCTAssertEqual(listener.slugs, ["spring", "summer"])
-    XCTAssertTrue(inApp.isDone)
+  func testAStartInTheBackgroundReportsNoLink() async throws {
+    for choice in ["on", "waiting", "no"] {
+      h = Harness(wiring: .standIns)
+      let listener = LinkListener(h)
+      await h.start(enabled: choice != "waiting")
+      h.connect("spring")
+      let inApp = h.handleUrl("summer")
+      if choice == "no" { try await h.adto.setEnabled(false) }
+      await h.advance(120_000)
+      XCTAssertEqual(h.server.lines, [], choice)
+      XCTAssertEqual(listener.slugs, [], choice)
+      XCTAssertFalse(inApp.isDone, choice)
+      await h.sceneActive()
+      XCTAssertEqual(listener.slugs, ["spring", "summer"], choice)
+      XCTAssertTrue(inApp.isDone, choice)
+    }
   }
 
   /// A process that never shows a screen must not collect links without end.
