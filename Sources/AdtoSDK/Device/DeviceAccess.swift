@@ -1,0 +1,44 @@
+/// Everything the SDK asks the phone. The rest of the SDK knows only this
+/// protocol, so tests can use a fake phone.
+///
+/// - No call blocks the thread it is made on, and none of them throws: what
+///   can't be read is nil.
+/// - Every `async` call also answers nil (false for `clearPasteboard`) as soon
+///   as its task is cancelled, even when the phone has not answered. So a time
+///   limit works: the paste question can stay open for minutes.
+protocol DeviceAccess: Sendable {
+  func appInfo() async -> AppInfo?
+
+  /// The first call on a phone also stores the first install date in the
+  /// Keychain.
+  func installDates() async -> InstallDates?
+
+  /// identifierForVendor. With `persisted`, the first one is kept in the
+  /// Keychain and returned from then on, also after a reinstall.
+  func deviceID(persisted: Bool) async -> String?
+
+  /// How this process was started. Read it while the app is launching:
+  /// `isPrewarmed` is gone once launching has finished.
+  @MainActor func launchInfo() -> LaunchInfo
+
+  /// The app's own URL schemes from its Info.plist.
+  func urlSchemes() -> [String]
+
+  /// Whether the pasteboard has a link. iOS asks the user nothing for this.
+  func pasteboardHasLink() async -> Bool?
+
+  /// Changes each time something is copied. iOS asks the user nothing for this.
+  func pasteboardChangeCount() async -> Int?
+
+  /// The link on the pasteboard. From iOS 16 this shows the paste question
+  /// when another app copied the link, and waits for the answer.
+  func readPasteboardLink() async -> String?
+
+  /// Empties the pasteboard. False when that was not done.
+  func clearPasteboard() async -> Bool
+
+  /// The Apple Ads attribution token. Always nil on the simulator.
+  func appleAdsToken() async -> String?
+
+  func connectionType() async -> ConnectionType?
+}
