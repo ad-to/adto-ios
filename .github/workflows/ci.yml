@@ -14,11 +14,14 @@ permissions:
   contents: read
 
 # Actions are pinned by commit SHA; the comment names the release. Only GitHub's
-# standard macOS runners: the larger ones cost money for public repositories too.
+# standard runners: the larger ones cost money for public repositories too.
+#
+# Xcode 26 hides the warnings of packages, which can't be combined with
+# warnings as errors; SWIFT_SUPPRESS_WARNINGS=NO turns that off.
 jobs:
   shared:
     name: Shared files match flutter_adto
-    runs-on: macos-26
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,7 +80,7 @@ jobs:
         run: >
           xcodebuild build -project TestApp/TestApp.xcodeproj -scheme TestApp -configuration Release
           -destination 'generic/platform=iOS' -derivedDataPath build/release
-          CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+          CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
       - name: Privacy manifest and linked frameworks
         run: tool/check_build.sh build/release/Build/Products/Release-iphoneos
       - name: Public API
@@ -89,10 +92,10 @@ jobs:
         run: >
           xcodebuild test -project TestApp/TestApp.xcodeproj -scheme TestApp
           -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' -derivedDataPath build/simulator
-          SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+          SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
       - name: Build the simulator tests
         if: ${{ !matrix.simulator }}
         run: >
           xcodebuild build-for-testing -project TestApp/TestApp.xcodeproj -scheme TestApp
           -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator
-          SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+          SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO

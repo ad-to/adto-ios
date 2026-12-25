@@ -33,12 +33,12 @@ swift test --package-path HostTests --scratch-path build/host -Xswiftc -warnings
 # All tests on a simulator
 xcodebuild test -project TestApp/TestApp.xcodeproj -scheme TestApp \
   -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' -derivedDataPath build/simulator \
-  SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+  SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
 
 # A release build for a device, and what is in it
 xcodebuild build -project TestApp/TestApp.xcodeproj -scheme TestApp -configuration Release \
   -destination 'generic/platform=iOS' -derivedDataPath build/release \
-  CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+  CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
 tool/check_build.sh build/release/Build/Products/Release-iphoneos
 tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update accepts a change
 ```
