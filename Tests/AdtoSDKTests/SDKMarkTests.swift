@@ -18,17 +18,60 @@ final class SDKMarkTests: XCTestCase {
     XCTAssertEqual(h.log.warnings, [])
   }
 
-  /// The app has to be told. What this SDK does for it stays the same.
-  func testAnotherSDKThatWasFirstIsAStartError() async {
+  /// Both would write the same files. So this one says why, and then does nothing at
+  /// all, whatever the app calls.
+  func testAfterAnotherSDKThisOneDoesNotStart() async throws {
+    let state = #"{"enabled":true,"customer_id":"c","install_id":"known-1"}"#
+    h.disk[.sdkState] = state
+    h.disk[.eventQueue] = #"{"type":"custom","event_name":"theirs","client_event_id":"1"}"# + "\n"
     _ = h.process.mark.leave("flutter_adto/1.6.0")
     await h.open()
     let problem =
-      "Another AdTo SDK (flutter_adto/1.6.0) runs in this app too. Keep only one, or installs and events go wrong."
-    let problems = await problems()
-    XCTAssertEqual(problems, [problem])
-    XCTAssertEqual(h.log.warnings, [problem], "also without debug logging")
+      "AdTo was not initialized: another AdTo SDK (flutter_adto/1.6.0) has already started in this app. Keep only one."
+    XCTAssertEqual(h.log.warnings, [problem], "once, also without debug logging")
+
+    let link = URL(string: "https://demo.adto.app/spring")!
+    let heard = h.listenForInstalls()
+    let listener = LinkListener(h)
+    h.adto.identify(customerId: "d")
+    h.adto.trackEvent("a")
+    h.adto.trackScreenView("s")
+    h.adto.trackConversion(revenue: 1)
+    h.adto.receive(link)
+    let answers = h.call { adto in
+      await adto.logout()
+      await adto.flush()
+      let links = [await adto.getInitialLink(), await adto.handleUrl(link)]
+      let install = await adto.currentInstall
+      let isEnabled = await adto.isEnabled()
+      return links == [nil, nil] && install == nil && !isEnabled
+    }
+    let failing: [@Sendable (Adto) async throws -> Void] = [
+      { try await $0.setEnabled(false) }, { try await $0.setEnabled(true) },
+      { _ = try await $0.getAttributionData() },
+      { _ = try await $0.createLink(AdtoLinkRequest(slug: "s")) },
+    ]
+    for call in failing {
+      do {
+        try await call(h.adto)
+        XCTFail("it is not started")
+      } catch {
+        XCTAssertEqual(error as? AdtoError, .configuration("Adto is not initialized"))
+      }
+    }
+    await h.becameActive()
+    await h.advance(120_000)
+    let isNothing = try await answers.value()
+    XCTAssertTrue(isNothing)
+    let diagnostics = await h.adto.diagnostics()
+    XCTAssertEqual(diagnostics, AdtoDiagnostics(startErrors: [problem], warnings: []))
+    XCTAssertEqual(listener.slugs, [])
+    XCTAssertEqual(heard.withLock { $0.count }, 0)
+    XCTAssertEqual(h.disk.operations, [], "no file is touched")
+    XCTAssertEqual(h.disk[.sdkState], state)
+    XCTAssertEqual(h.server.lines, [])
+    XCTAssertEqual(h.device.reads, [])
     XCTAssertEqual(h.process.mark.value, "flutter_adto/1.6.0")
-    XCTAssertEqual(h.server.installs.count, 1)
   }
 
   func testItDoesNotTakeItselfForAnother() async {
@@ -39,11 +82,13 @@ final class SDKMarkTests: XCTestCase {
     await h.start()
     let problems = await problems()
     XCTAssertEqual(problems.count, 2, "the empty key and the second call")
-    XCTAssertFalse(problems.contains { $0.contains("Another") })
+    XCTAssertFalse(problems.contains { $0.contains("another") })
     await h.relaunch()
     await h.start()
     let later = await self.problems()
+    let isEnabled = await h.adto.isEnabled()
     XCTAssertEqual(later, [])
+    XCTAssertTrue(isEnabled)
   }
 
   func testAnSDKThatIsBuiltOnThisOneIsNoOther() async {
@@ -53,7 +98,9 @@ final class SDKMarkTests: XCTestCase {
       if isFirst { _ = h.process.mark.leave("wrapper_adto/2.0.0") }
       h.adto.initialize(Harness.config, wrapper: "wrapper_adto/2.0.0")
       let problems = await problems()
+      let isEnabled = await h.adto.isEnabled()
       XCTAssertEqual(problems, [])
+      XCTAssertTrue(isEnabled)
       XCTAssertEqual(h.process.mark.value, "wrapper_adto/2.0.0")
     }
   }

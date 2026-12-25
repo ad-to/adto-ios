@@ -11,7 +11,7 @@ Never report a security problem in public. Write to hello@adto.app with `SECURIT
 |---|---|
 | `Sources/AdtoSDK/` | The SDK, in Swift 6 language mode |
 | `Sources/AdtoSDK/Adto*.swift` | Everything public. `Adto` passes each call on to `Core` |
-| `Sources/AdtoSDK/Internal/` | `AdtoLine` runs the SDK's work in order, `Core` holds its state, answers for the choice about collection and starts the parts behind it. `Seams.swift` has the protocols for everything outside, `Slots.swift` those for the parts behind `Core`. `Waits.swift` has the waits that an opt-out ends, `AppStarts.swift` tells when the user sees the app. `Wire.swift` reads the server's answers. `SDKMark.swift` finds another AdTo SDK in the same app |
+| `Sources/AdtoSDK/Internal/` | `AdtoLine` runs the SDK's work in order, `Core` holds its state, answers for the choice about collection and starts the parts behind it. `Seams.swift` has the protocols for everything outside, `Slots.swift` those for the parts behind `Core`. `Waits.swift` has the waits that an opt-out ends, `AppStarts.swift` tells when the user sees the app. `Wire.swift` reads the server's answers. `SDKMark.swift` tells whether another AdTo SDK has started in the same app |
 | `Sources/AdtoSDK/Network/` | `ApiClient` signs and sends requests, `ServerClock` corrects the phone's clock, `RetryPolicy` says what is sent again, `UrlSessionTransport` is the real network |
 | `Sources/AdtoSDK/Settings/` | The account's settings: the model, the saved copy and the request |
 | `Sources/AdtoSDK/Install/` | `InstallRegistrar` registers the install and says when it is tried again, `InstallStateStore` keeps how far that is, `InstallBody` says what is sent, `DevicePing` counts the active days |
@@ -64,8 +64,8 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   release: GitHub also serves commits of forks, so look at that line in a review.
 - **Names on the phone never change:** the folder `adto`, the `.adto_*` files and the Keychain
   service `app.adto.sdk` with its entries. All AdTo SDKs use them. A renamed one counts existing
-  users as new installs. The mark `ADTO_SDK` in the environment of the process stays too: by it one
-  SDK finds another.
+  users as new installs. The mark `ADTO_SDK` in the environment of the process stays too: the
+  second SDK in an app finds it and does not start.
 - **State belongs to the line.** `Core` and what is behind it run on `AdtoLine` only, one command
   after the other, and no command waits. What waits is a job (`Core.start`): it holds no state and
   comes back with `line.run`.

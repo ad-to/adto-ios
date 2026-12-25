@@ -1,8 +1,9 @@
 import Darwin
 
-/// The mark that the first AdTo SDK of a process leaves for all others. An app must
-/// have only one: they share their files, and each would register the install and
-/// count for itself.
+/// The mark that the first AdTo SDK of a process leaves for all others, which then do
+/// not start. Two would write the same files, and each would register the install and
+/// count for itself. An SDK that is built on this one is no other: it starts this one
+/// under its own name.
 protocol SDKMark: Sendable {
   /// Leaves `identity` when there is no mark yet.
   ///
@@ -19,17 +20,5 @@ struct EnvironmentMark: SDKMark {
   func leave(_ identity: String) -> String {
     setenv(Self.name, identity, 0)
     return getenv(Self.name).map { String(cString: $0) } ?? identity
-  }
-}
-
-extension Core {
-  /// Says so when another AdTo SDK started before this one. An SDK that is built on
-  /// this one is no other: both have the same name.
-  func markProcess() {
-    let first = seams.mark.leave(identity)
-    guard first != identity else { return }
-    let problem = "Another AdTo SDK (\(first)) runs in this app too. Keep only one, or installs and events go wrong."
-    seams.log.warn(problem)
-    note(startError: problem)
   }
 }

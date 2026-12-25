@@ -48,7 +48,6 @@ final class Core {
     self.config = config
     if let wrapper { identity = wrapper }
     seams.log.setDebug(config.debugLogging)
-    markProcess()
     state.load()
     if state.choice == false { clearWhatANoLeft().map(note(startError:)) }
     serverSettings.load(config)

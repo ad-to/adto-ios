@@ -49,6 +49,12 @@ public final class Adto: Sendable {
       if config.isUnprotected {
         return "AdTo was not initialized: baseUrl must begin with https://, except for a server on your own computer."
       }
+      // Last, because only an SDK that starts may leave its mark.
+      let identity = wrapper ?? SDKVersion.identity
+      let first = line.seams.mark.leave(identity)
+      if first != identity {
+        return "AdTo was not initialized: another AdTo SDK (\(first)) has already started in this app. Keep only one."
+      }
       state.isStarted = true
       // Inside the lock: no other call may get into the queue before this one.
       line.post { $0.core.start(config, wrapper: wrapper) }
