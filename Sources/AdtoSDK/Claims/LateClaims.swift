@@ -29,6 +29,9 @@ final class LateClaims: ClaimsSlot {
   // MARK: - The slot
 
   func signals(isRecovery: Bool, generation: Int) -> Job<InstallSignals> {
+    // A no came since the try began. A read under it gives nothing, and the try after a
+    // yes would take that for the answer.
+    guard core.canSend(generation) else { return { InstallSignals() } }
     let readToken = token(generation)
     let waitForPasteboard = pasteboardWait(isRecovery: isRecovery, generation: generation)
     let line = core.line

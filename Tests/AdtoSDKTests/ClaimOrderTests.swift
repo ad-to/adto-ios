@@ -228,6 +228,10 @@ final class ClaimOrderTests: XCTestCase {
         XCTAssertEqual(h.server.installs.count, 1)
         XCTAssertEqual(h.savedInstall?["status"], .string("tracked"))
         XCTAssertLessThanOrEqual(h.server.claims.count, 1)
+        if questionMs == 0 {
+          let sent = h.server.installs.map { $0["clipboard_url"] } + h.server.claimBodies.map { $0["clipboard_url"] }
+          XCTAssertTrue(sent.contains(.string(Self.link)), "the link is lost")
+        }
         await h.relaunch()
         await h.open(Claims.withToken)
         XCTAssertEqual(h.savedInstall?["asa_claimed"], .bool(true))
