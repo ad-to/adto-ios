@@ -6,7 +6,7 @@ import XCTest
 /// How the calls of the SDK go out and come back.
 final class ApiClientTests: XCTestCase {
   private static let link = ApiCall(
-    method: .post, path: "/api/v1/links", body: ["slug": .string("spring")], origin: .app)
+    method: .post, path: "/api/v1/links", body: { _ in ["slug": .string("spring")] }, origin: .app)
 
   private func json(_ h: Harness, _ call: ApiCall, accepts: Set<Int> = [200]) -> Harness.Call<Json?> {
     let client = ApiClient(h.line)
@@ -61,7 +61,7 @@ final class ApiClientTests: XCTestCase {
       "z": .string("é 🎁 / \"\n"), "a": .double(0.1), "list": .array([.null, .int(1)]),
       "more": .object(["b": .bool(true), "a": .int(2)]),
     ]
-    let call = json(h, ApiCall(method: .post, path: "/api/v1/links", body: body, origin: .app))
+    let call = json(h, ApiCall(method: .post, path: "/api/v1/links", body: { _ in body }, origin: .app))
     await h.settle()
     _ = try await call.value()
     XCTAssertEqual(h.server.requests.count, 2, "and once more on the server's time")
@@ -318,7 +318,7 @@ final class ClockTests: XCTestCase {
   /// The server takes a request that is this much off.
   private static let windowS: Int64 = 30 * 60
   private static let open = ApiCall(
-    method: .post, path: "/api/v1/app-opens", body: ["slug": .string("s")], origin: .sdk(generation: 0))
+    method: .post, path: "/api/v1/app-opens", body: { _ in ["slug": .string("s")] }, origin: .sdk(generation: 0))
 
   private func send(_ h: Harness, _ call: ApiCall = ClockTests.open) async throws -> Int? {
     let client = ApiClient(h.line)

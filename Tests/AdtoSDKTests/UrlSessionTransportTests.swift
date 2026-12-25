@@ -127,7 +127,7 @@ final class UrlSessionTransportTests: XCTestCase {
     config.baseUrl = server.url
     Adto(line: line).initialize(config)
     let call = ApiCall(
-      method: .post, path: "/api/v1/app-opens", body: ["slug": .string("s")], origin: .sdk(generation: 0))
+      method: .post, path: "/api/v1/app-opens", body: { _ in ["slug": .string("s")] }, origin: .sdk(generation: 0))
     // The start is in the queue, and a job does not wait for the queue.
     _ = await result(on: line) { $0.core.isEnabled }
     let json = try await ApiClient(line).json(call, failure: "Failed")
