@@ -129,6 +129,32 @@ final class StartTests: XCTestCase {
     XCTAssertEqual(log.entries, ["on screen", "linksReady"], "one start, not two")
   }
 
+  /// Also when the server knows the install. The yes is only saved, and the first
+  /// screen starts the rest.
+  func testAYesBeforeTheScreenSendsNothingForARegisteredInstallEither() async throws {
+    for before in ["waiting for a yes", "a no in this process", "a saved no", "a damaged file"] {
+      h = Harness(wiring: .standIns)
+      switch before {
+      case "waiting for a yes": h.disk[.sdkState] = #"{"install_id":"kept"}"#
+      case "a saved no": h.disk[.sdkState] = #"{"enabled":false,"install_id":"kept"}"#
+      case "a damaged file": h.disk[.sdkState] = "{"
+      default: h.disk[.sdkState] = Self.registered
+      }
+      await h.start(enabled: before != "waiting for a yes")
+      if before == "a no in this process" { try await h.adto.setEnabled(false) }
+      try await h.adto.setEnabled(true)
+      h.adto.trackEvent("after_yes")
+      _ = h.call { await $0.flush() }
+      await h.advance(120_000)
+      XCTAssertEqual(h.server.lines, [], before)
+      XCTAssertEqual(h.disk[.sdkState]?.contains(#""enabled":true"#), true, before)
+      XCTAssertEqual(h.disk.events.map { $0["event_name"] }, [.string("after_yes")], before)
+      await h.sceneActive()
+      XCTAssertEqual(h.server.lines.first, "GET /api/v1/sdk-config", before)
+      XCTAssertEqual(h.server.requests(to: "/api/v1/events").count, 1, before)
+    }
+  }
+
   // MARK: - The screen
 
   func testTheScreenStartsEverythingOnceAlsoWithSeveralWindows() async {

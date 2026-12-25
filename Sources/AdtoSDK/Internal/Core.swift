@@ -111,10 +111,10 @@ final class Core {
   }
 
   /// A start in the background sends events only for an install that is already
-  /// counted. The first report of a new one must come from an app that a user
-  /// opened.
+  /// counted, and only when collection was on before. The first report of a new
+  /// one must come from an app that a user opened.
   private func sendEventsBeforeAScreen() {
-    guard isEnabled, !hasShownScreen else { return }
+    guard isEnabled else { return }
     let generation = generation
     let isRegistered = slots.install.registeredBefore()
     start { line in
@@ -165,9 +165,8 @@ final class Core {
     let wasEnabled = isEnabled
     if isDenied { discardReportsThrough = linkArrivals }
     try? state.save(choice: true)
-    if !wasEnabled {
-      if hasShownScreen { collectWithSettings(.yes) } else { sendEventsBeforeAScreen() }
-    }
+    // Before that nothing is sent. The screen starts it.
+    if !wasEnabled, hasShownScreen { collectWithSettings(.yes) }
     return .success(())
   }
 
