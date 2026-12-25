@@ -381,6 +381,26 @@ final class ClockTests: XCTestCase {
     XCTAssertEqual(h.server.requests.count, 3)
   }
 
+  /// The install can be registered between the two requests.
+  func testTheBodyIsMadeForEachRequest() async throws {
+    let h = Harness()
+    h.server.aheadMs = Self.gapMs
+    refuseOutsideTheWindow(h)
+    await h.start()
+    let answers = h.server.holdAnswers(to: "/api/v1/links")
+    let client = ApiClient(h.line)
+    let call = h.call { _ in
+      try await client.send(
+        ApiCall(method: .post, path: "/api/v1/links", body: { ["install_id": Json($0.state.installID)] }, origin: .app))
+    }
+    await h.settle()
+    await h.core { $0.state.setInstallID("install-1") }
+    answers.release()
+    await h.settle()
+    _ = try await call.value()
+    XCTAssertEqual(h.server.requests.map(\.body), [.object([:]), .object(["install_id": .string("install-1")])])
+  }
+
   func testItIsSentOnlyOnceMore() async throws {
     let h = Harness()
     h.server.aheadMs = Self.gapMs

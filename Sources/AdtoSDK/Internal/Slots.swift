@@ -130,7 +130,8 @@ protocol TelemetrySlot: AnyObject {
   func trackEvent(_ name: String, data: [String: AdtoValue])
   func trackConversion(_ conversion: AdtoConversion)
   func trackScreenView(_ name: String, params: [String: AdtoValue])
-  /// Sends one batch of the queue. The events are as they were queued.
+  /// Sends one batch of the queue. The events are as they were queued. See
+  /// `Core.sendEvents`.
   func sendBatch(_ events: [JsonObject], generation: Int) -> Job<BatchOutcome>
   /// Part of the opt-out command.
   func collectionOff()
@@ -197,16 +198,20 @@ final class NoLinkApi: LinkApiSlot {
   }
 }
 
+/// Queues nothing. Another AdTo SDK that the app used before can have left events
+/// on the phone, and those are sent.
 final class NoTelemetry: TelemetrySlot {
   private unowned let core: Core
   init(_ core: Core) { self.core = core }
 
   func identify(_ user: AdtoUser) {}
-  func logout(_ done: Answer<Void>) { done.give(()) }
+  func logout(_ done: Answer<Void>) { core.flush(done) }
   func trackEvent(_ name: String, data: [String: AdtoValue]) {}
   func trackConversion(_ conversion: AdtoConversion) {}
   func trackScreenView(_ name: String, params: [String: AdtoValue]) {}
-  func sendBatch(_ events: [JsonObject], generation: Int) -> Job<BatchOutcome> { { .keep } }
+  func sendBatch(_ events: [JsonObject], generation: Int) -> Job<BatchOutcome> {
+    core.sendEvents(events, generation: generation)
+  }
   func collectionOff() {}
 }
 

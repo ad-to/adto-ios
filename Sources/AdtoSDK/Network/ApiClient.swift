@@ -142,7 +142,7 @@ extension Core {
     if body != nil { headers.append(("Content-Type", "application/json")) }
     if call.isSigned {
       headers.append(("Authorization", "Bearer \(config.apiKey)"))
-      headers.append(("x-adto-sdk", SDKVersion.identity))
+      headers.append(("x-adto-sdk", identity))
       headers += Signature.headers(apiKey: config.apiKey, body: body, timeMs: serverClock.nowMs)
     }
     headers.append(("User-Agent", SDKVersion.identity))
