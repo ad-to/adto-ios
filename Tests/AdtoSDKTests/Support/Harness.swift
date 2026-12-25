@@ -19,11 +19,14 @@ final class Harness {
   let time = FakeTime()
   let server: FakeServer
   let disk = FakeDisk()
+  /// What the SDK reads and writes: `disk`, or a real folder.
+  private let files: any StateFiles
   let device = FakeDevice()
   let log = FakeLog()
   let jobs = TestJobs()
   private let wiring: Wiring
   private(set) var process = FakeProcess()
+  private(set) var starts = FakeAppStarts()
   private(set) var line: AdtoLine
   private(set) var adto: Adto
 
@@ -34,33 +37,42 @@ final class Harness {
     return config
   }()
 
-  init(wiring: Wiring = .complete) {
+  init(wiring: Wiring = .complete, files: (any StateFiles)? = nil) {
     self.wiring = wiring
+    self.files = files ?? disk
     server = FakeServer(time: time)
     line = AdtoLine(
-      seams: process.seams(time: time, jobs: jobs, server: server, disk: disk, device: device, log: log),
+      seams: process.seams(time: time, jobs: jobs, server: server, files: self.files, device: device, log: log),
       wiring: wiring)
-    adto = Adto(line: line)
+    adto = Adto(line: line, starts: starts)
   }
 
   // MARK: - The app
 
   /// The app starts the SDK. No screen yet.
-  func start(_ config: AdtoConfig = Harness.config) async {
+  func start(_ config: AdtoConfig = Harness.config, enabled: Bool = true) async {
+    var config = config
+    config.enabled = config.enabled && enabled
     adto.initialize(config)
     await settle()
   }
 
   /// A window of the app becomes active, as iOS reports it.
   func sceneActive() async {
-    line.post { $0.core.screenShown() }
+    starts.sceneActive()
     await settle()
   }
 
   /// The app comes back to the screen.
   func becameActive() async {
-    line.post { $0.core.foreground() }
+    starts.becameActive()
     await settle()
+  }
+
+  /// Starts the SDK as an app does that the user opens.
+  func open(enabled: Bool = true) async {
+    await start(enabled: enabled)
+    await sceneActive()
   }
 
   /// The process ends. Requests stay in `server.requests`.
@@ -75,9 +87,10 @@ final class Harness {
     server.forgetRequests()
     process = FakeProcess()
     line = AdtoLine(
-      seams: process.seams(time: time, jobs: jobs, server: server, disk: disk, device: device, log: log),
+      seams: process.seams(time: time, jobs: jobs, server: server, files: files, device: device, log: log),
       wiring: wiring)
-    adto = Adto(line: line)
+    starts = FakeAppStarts()
+    adto = Adto(line: line, starts: starts)
   }
 
   // MARK: - Time

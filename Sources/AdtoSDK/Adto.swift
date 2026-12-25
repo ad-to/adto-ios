@@ -16,10 +16,13 @@ public final class Adto: Sendable {
   }
 
   private let line: AdtoLine
+  private let starts: (any AppStarts)?
   private let state = Locked(State())
 
-  init(line: AdtoLine) {
+  /// - Parameter starts: nil when nothing tells the SDK that a screen was shown.
+  init(line: AdtoLine, starts: (any AppStarts)? = nil) {
     self.line = line
+    self.starts = starts
   }
 
   // MARK: - Start
@@ -51,7 +54,11 @@ public final class Adto: Sendable {
       line.post { $0.core.start(config, wrapper: wrapper) }
       return nil
     }
-    guard let problem else { return }
+    guard let problem else {
+      // After the start is in the queue: a screen before it would be for nobody.
+      starts?.observe(line)
+      return
+    }
     line.seams.log.warn(problem)
     line.post { $0.core.note(startError: problem) }
   }
@@ -273,6 +280,6 @@ public final class Adto: Sendable {
 @available(iOSApplicationExtension, unavailable)
 extension Adto {
   /// The SDK. There is one in every app.
-  public static let shared = Adto(line: AdtoLine(seams: .system))
+  public static let shared = Adto(line: AdtoLine(seams: .system), starts: SystemAppStarts())
 }
 #endif

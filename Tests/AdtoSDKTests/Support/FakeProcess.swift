@@ -10,11 +10,11 @@ final class FakeProcess: Sendable {
   func close() { alive.withLock { $0 = false } }
 
   func seams(
-    time: FakeTime, jobs: TestJobs, server: FakeServer, disk: FakeDisk, device: FakeDevice, log: FakeLog
+    time: FakeTime, jobs: TestJobs, server: FakeServer, files: any StateFiles, device: FakeDevice, log: FakeLog
   ) -> Seams {
     Seams(
       clock: time, scheduler: ProcessTimers(time: time, process: self), jobs: jobs,
-      transport: FakeTransport(server: server, process: self), files: ProcessFiles(disk: disk, process: self),
+      transport: FakeTransport(server: server, process: self), files: ProcessFiles(files: files, process: self),
       device: device, log: log)
   }
 }
@@ -31,21 +31,21 @@ private struct ProcessTimers: Scheduler {
 }
 
 private struct ProcessFiles: StateFiles {
-  let disk: FakeDisk
+  let files: any StateFiles
   let process: FakeProcess
 
   func read(_ file: StateFile) throws -> Data? {
     guard process.isAlive else { throw FakeDisk.Failure() }
-    return try disk.read(file)
+    return try files.read(file)
   }
 
   func write(_ data: Data, to file: StateFile) throws {
     guard process.isAlive else { throw FakeDisk.Failure() }
-    try disk.write(data, to: file)
+    try files.write(data, to: file)
   }
 
   func delete(_ file: StateFile) throws {
     guard process.isAlive else { throw FakeDisk.Failure() }
-    try disk.delete(file)
+    try files.delete(file)
   }
 }
