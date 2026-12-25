@@ -97,12 +97,19 @@ final class SettingsTests: XCTestCase {
     XCTAssertNil(h.disk[.serverSettings])
   }
 
+  /// One without an app would be kept as settings with all the defaults.
   func testAnAnswerThatIsNoSettingsIsNotKept() async {
-    let h = harness(SlotLog())
-    h.server.reply(to: Self.path, .json("[]"))
-    await h.start()
-    await h.sceneActive()
-    XCTAssertNil(h.disk[.serverSettings])
+    for body in ["[]", "{}", "", #"{"ok":true}"#, #"{"app_id":"","username":"acme"}"#, #"{"app_id":7}"#] {
+      let log = SlotLog()
+      let h = harness(log)
+      h.server.reply(to: Self.path, .json(body))
+      await h.start()
+      await h.sceneActive()
+      XCTAssertNil(h.disk[.serverSettings], body)
+      let isKnown = await h.core { $0.serverSettings.current != nil }
+      XCTAssertFalse(isKnown, body)
+      XCTAssertEqual(log.entries, ["on screen", "linksReady"], body)
+    }
   }
 
   // MARK: - Later launches
@@ -131,7 +138,7 @@ final class SettingsTests: XCTestCase {
     await h.advance(3_600_000)
     await h.relaunch()
     log.empty()
-    h.server.reply(to: Self.path, .json(#"{"username":"other","cache_seconds":60}"#))
+    h.server.reply(to: Self.path, .json(#"{"app_id":"a","username":"other","cache_seconds":60}"#))
     let answers = h.server.holdAnswers(to: Self.path)
     await h.start()
     await h.sceneActive()
@@ -426,7 +433,7 @@ final class SettingsTests: XCTestCase {
     let h = harness(SlotLog())
     await h.start()
     await h.sceneActive()
-    h.server.reply(to: Self.path, .json(#"{"username":"other"}"#), .fails(.connection))
+    h.server.reply(to: Self.path, .json(#"{"app_id":"a","username":"other"}"#), .fails(.connection))
     for expected in ["other", "other"] {
       let call = h.call { [line = h.line] _ in
         let job = await line.run { $0.core.serverSettings.latest() }

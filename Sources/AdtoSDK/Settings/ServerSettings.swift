@@ -106,7 +106,12 @@ final class ServerSettings {
     let query = bundleID.map { "?package=\(UrlText.queryComponent($0))" } ?? ""
     let call = ApiCall(method: .get, path: "/api/v1/sdk-config\(query)", origin: .sdk(generation: generation))
     do throws(AdtoError) {
-      return try await ApiClient(line).model(call, failure: "Failed to read the app settings") { SdkSettings($0) }
+      return try await ApiClient(line).model(call, failure: "Failed to read the app settings") { json in
+        // An answer about something else would be kept as settings with all the
+        // defaults.
+        let settings = SdkSettings(json)
+        return settings.appID.isEmpty ? nil : settings
+      }
     } catch {
       line.seams.log.debug("The app settings were not refreshed: \(error.message)")
       return nil
