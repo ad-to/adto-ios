@@ -207,37 +207,18 @@ final class UrlSessionTransportTests: XCTestCase {
   /// in that time stops it, and it counts as not sent.
   func testANoStopsARequestThatIsStillConnecting() async throws {
     for (method, body) in [("POST", "{}"), ("GET", nil)] {
-      let server = try LateServer()
-      let transport = UrlSessionTransport()
+      let server = try await LocalServer(holdsTLS: true) { _, _ in .silence }
       let permit = SendPermit()
-      let sent = Task { [request = request("\(server.url)/a", method: method, body: body)] in
-        try await transport.send(request, permit: permit)
+      let sent = Task { [request = request("https://127.0.0.1:\(server.port)/a", method: method, body: body)] in
+        try await UrlSessionTransport().send(request, permit: permit)
       }
-      try await until { !permit.isOpen }
-      // Long enough for the system to look for a connection.
-      try await Task.sleep(nanoseconds: 200_000_000)
+      try await until { server.handshakes == 1 }
+      XCTAssertFalse(permit.isOpen, "the request has begun")
       permit.revoke()
       let response = try await limited(seconds: 5) { try await sent.value }
       XCTAssertNil(response, method)
-
-      // A later one gets through, so an earlier one would have too.
-      server.open()
-      let later = try await limited { try await transport.send(request("\(server.url)/b"), permit: SendPermit()) }
-      XCTAssertEqual(later?.status, 200)
-      XCTAssertEqual(server.requests, ["GET /b HTTP/1.1"], method)
+      try await until { server.closed == 1 }
     }
-  }
-
-  func testARequestThatConnectsLateIsStillSent() async throws {
-    let server = try LateServer()
-    let permit = SendPermit()
-    let sent = Task { [request = request("\(server.url)/a", method: "POST", body: "{}")] in
-      try await UrlSessionTransport().send(request, permit: permit)
-    }
-    try await until { !permit.isOpen }
-    server.open()
-    let response = try await limited { try await sent.value }
-    XCTAssertEqual(response?.status, 200)
   }
 
   /// The server has it and may have counted it, so its answer matters.

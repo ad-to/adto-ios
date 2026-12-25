@@ -36,16 +36,22 @@ final class LocalServer: Sendable {
   private struct State {
     var requests: [Request] = []
     var connections = 0
+    var handshakes = 0
     var closed = 0
   }
 
   private let listener: NWListener
   private let queue = DispatchQueue(label: "app.adto.sdk.tests.server")
   private let state = Locked(State())
+  private let holdsTLS: Bool
   private let reply: @Sendable (Request, _ number: Int) -> Reply
 
-  /// - Parameter reply: decides on each request; the first has the number 1.
-  init(_ reply: @escaping @Sendable (Request, _ number: Int) -> Reply) async throws {
+  /// - Parameters:
+  ///   - holdsTLS: does not answer the first message of a TLS connection. So a
+  ///     request to `https` is still connecting, as on a slow network.
+  ///   - reply: decides on each request; the first has the number 1.
+  init(holdsTLS: Bool = false, _ reply: @escaping @Sendable (Request, _ number: Int) -> Reply) async throws {
+    self.holdsTLS = holdsTLS
     self.reply = reply
     let parameters = NWParameters.tcp
     parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
@@ -71,6 +77,8 @@ final class LocalServer: Sendable {
   var url: String { "http://127.0.0.1:\(port)" }
   var requests: [Request] { state.withLock { $0.requests } }
   var connections: Int { state.withLock { $0.connections } }
+  /// TLS connections that were begun.
+  var handshakes: Int { state.withLock { $0.handshakes } }
   /// Connections that the other side has ended.
   var closed: Int { state.withLock { $0.closed } }
 
@@ -84,7 +92,10 @@ final class LocalServer: Sendable {
     connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [self] new, _, isComplete, error in
       let data = old + (new ?? Data())
       // The first byte of a TLS connection. This server has none.
-      if data.first == 0x16 { return answer(connection, .http("400 Bad Request")) }
+      if data.first == 0x16 {
+        state.withLock { $0.handshakes += 1 }
+        return answer(connection, holdsTLS ? .silence : .http("400 Bad Request"))
+      }
       if let request = Self.parse(data) {
         let number = state.withLock { state in
           state.requests.append(request)
