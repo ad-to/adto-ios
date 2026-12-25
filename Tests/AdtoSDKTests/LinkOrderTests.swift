@@ -365,7 +365,7 @@ final class LinkOrderTests: XCTestCase {
       await h.settle()
       XCTAssertEqual(listener.slugs, ["parked", "spring", "summer"])
       XCTAssertEqual(listener.clicks.map(\.isResolved), [false, true, true])
-      XCTAssertEqual(listener.clicks[1].username, "acme")
+      XCTAssertEqual(listener.clicks.map(\.username), ["demo", "acme", "demo"])
       XCTAssertTrue(inApp.isDone)
       XCTAssertEqual(h.reported("clicks"), ["parked", "spring"])
       XCTAssertEqual(h.reported("app-opens"), ["parked", "spring", "summer"])
