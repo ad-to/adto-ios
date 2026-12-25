@@ -126,6 +126,25 @@ final class EventSenderTests: XCTestCase {
     XCTAssertNotNil(body(h)?["install_id"])
   }
 
+  /// Whatever keeps the install part from answering, the events don't wait for it
+  /// for ever, and neither does the app that called `flush`.
+  func testEventsDoNotWaitForEverForTheInstall() async {
+    let log = SlotLog()
+    let never = Hold()
+    let h = Harness(
+      wiring: Wiring { core in Slots(install: Install(log, core, wait: never), telemetry: StandInTelemetry(core)) })
+    await h.open()
+    h.adto.trackEvent("a")
+    let flush = h.call { await $0.flush() }
+    await h.advance(44_999)
+    XCTAssertFalse(flush.isDone)
+    XCTAssertNil(body(h))
+    await h.advance(1)
+    XCTAssertTrue(flush.isDone)
+    XCTAssertEqual(sent(h).count, 1)
+    XCTAssertEqual(h.disk.events, [])
+  }
+
   // MARK: - The clock
 
   func testTimesAreMovedToTheServersClock() async {
@@ -275,7 +294,11 @@ final class EventSenderTests: XCTestCase {
     let log: SlotLog
     let core: Core
     let installID: String?
-    init(_ log: SlotLog, _ core: Core, id: String? = nil) { (self.log, self.core, installID) = (log, core, id) }
+    /// What events wait for.
+    let wait: Hold?
+    init(_ log: SlotLog, _ core: Core, id: String? = nil, wait: Hold? = nil) {
+      (self.log, self.core, installID, self.wait) = (log, core, id, wait)
+    }
     func collectionOn(_ cause: CollectionCause) {}
     func collectionOff() {}
     func foreground() {}
@@ -285,7 +308,7 @@ final class EventSenderTests: XCTestCase {
     func recover(_ refusedID: String) { log.add("recover \(refusedID)") }
     func beforeEvents(generation: Int) -> Job<Void> {
       log.add("wait")
-      return {}
+      return { [wait] in await wait?.wait() }
     }
   }
 

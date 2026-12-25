@@ -1,4 +1,8 @@
 extension Core {
+  /// How long a batch waits for the install at most, and then goes without its id.
+  /// The install part has its own, shorter limits. This one is for when it never
+  /// answers: no event would leave any more, and `flush` would not return.
+  static let installWaitMs: Int64 = 45_000
   /// How long a batch waits for the device id, and then goes without.
   static let deviceIDWaitMs: Int64 = 1_500
 
@@ -11,7 +15,7 @@ extension Core {
       let install = await line.run { line in
         line.core.isCollecting ? line.core.slots.install.beforeEvents(generation: generation) : nil
       }
-      await install?()
+      if let install { _ = await line.seams.within(Self.installWaitMs) { await install() } }
       let id = await line.run { $0.core.device.deviceID(generation: generation) }
       let deviceID = await line.seams.within(Self.deviceIDWaitMs, id)
       let sentInstallID = Locked(String?.none)
