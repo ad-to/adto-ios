@@ -37,6 +37,9 @@ public final class Adto: Sendable {
       if config.apiKey.isEmpty {
         return "AdTo was not initialized: the API key is empty."
       }
+      if config.isUnprotected {
+        return "AdTo was not initialized: baseUrl must begin with https://, except for a server on your own computer."
+      }
       state.isStarted = true
       // Inside the lock: no other call may get into the queue before this one.
       line.post { $0.core.start(config) }

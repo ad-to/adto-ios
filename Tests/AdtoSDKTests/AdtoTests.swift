@@ -75,6 +75,39 @@ final class AdtoTests: XCTestCase {
     XCTAssertTrue(isEnabled)
   }
 
+  func testAnAddressWithoutTLSIsAStartErrorExceptOnTheDevelopersComputer() async {
+    var config = Harness.config
+    for url in [
+      "http://api.adto.app", " HTTP://x.example.com/a", "http://localhost.example.com", "http://127.0.0.1@example.com",
+      "http://192.168.1.2",
+    ] {
+      let h = Harness()
+      config.baseUrl = url
+      await h.start(config)
+      let isEnabled = await h.adto.isEnabled()
+      XCTAssertFalse(isEnabled, url)
+      let problem =
+        "AdTo was not initialized: baseUrl must begin with https://, except for a server on your own computer."
+      let diagnostics = await h.adto.diagnostics()
+      XCTAssertEqual(diagnostics.startErrors, [problem], url)
+      XCTAssertEqual(h.log.warnings, [problem], url)
+      // A right address works after it.
+      await h.start()
+      let isStarted = await h.adto.isEnabled()
+      XCTAssertTrue(isStarted, url)
+    }
+    for url in [
+      "http://localhost:8787", "http://LOCALHOST", "http://127.0.0.1:8787/", "http://[::1]:8787",
+      "https://x.example.com", nil,
+    ] {
+      let h = Harness()
+      config.baseUrl = url
+      await h.start(config)
+      let isEnabled = await h.adto.isEnabled()
+      XCTAssertTrue(isEnabled, url ?? "AdTo's own")
+    }
+  }
+
   /// A key from a file. The server signs with the key alone.
   func testSpaceAroundTheKeyIsNotPartOfIt() async {
     let h = Harness()

@@ -10,7 +10,8 @@ public struct AdtoConfig: Sendable {
   /// `setEnabled(true)`. A choice made with `setEnabled` wins on later launches.
   public var enabled: Bool
 
-  /// The API's address. Nil: AdTo's own, `https://api.adto.app`.
+  /// The API's address. Nil: AdTo's own, `https://api.adto.app`. With `http://`
+  /// the SDK starts only for a server on your own computer (`localhost`).
   public var baseUrl: String?
 
   /// The domain under which each account has its links
@@ -82,6 +83,14 @@ extension AdtoConfig {
   var effectiveBaseUrl: String {
     let url = Self.trimmed(baseUrl, end: "/")
     return url.isEmpty ? Self.defaultBaseUrl : url
+  }
+
+  /// Whether the key and the ids would go through the network for all to read. A
+  /// server on the developer's own computer needs no TLS.
+  var isUnprotected: Bool {
+    let url = effectiveBaseUrl
+    guard url.lowercased().hasPrefix("http://") else { return false }
+    return !["localhost", "127.0.0.1", "::1"].contains(UrlParts(url)?.host)
   }
 
   /// Nil: the host of the API.
