@@ -493,6 +493,29 @@ final class InstallOrderTests: XCTestCase {
     }
   }
 
+  /// The file can have come with a backup of another phone, whose id no event may
+  /// name.
+  func testAStartInTheBackgroundSendsNothingWhenThePhoneDoesNotTellItsDate() async {
+    for isLate in [false, true] {
+      let h = harness()
+      h.disk[.install] = SavedInstall.text(
+        "tracked", agoMs: 0, ["install_id": .string("i-1"), "package_first_install_ts": .int(1_798_000_000_000)])
+      h.disk[.sdkState] = #"{"install_id":"i-1"}"#
+      let hold = isLate ? h.device.hold(.installDates) : nil
+      if !isLate { h.device.values.installDates = InstallDates(libraryCreatedMs: 1) }
+      await h.start()
+      h.adto.trackEvent("a")
+      _ = h.call { await $0.flush() }
+      await h.advance(60_000)
+      XCTAssertEqual(h.server.lines, [])
+      XCTAssertEqual(h.savedState?["install_id"], .string("i-1"), "it may well be this phone's")
+      hold?.release()
+      await h.sceneActive()
+      XCTAssertEqual(h.server.installs.count, 0)
+      XCTAssertEqual(h.server.requests(to: "/api/v1/events").count, 1)
+    }
+  }
+
   /// Before the first unlock no file can be read.
   func testAStartWithLockedFilesWritesNothing() async {
     let h = harness()
