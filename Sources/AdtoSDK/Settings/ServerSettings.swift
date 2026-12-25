@@ -114,7 +114,9 @@ final class ServerSettings {
         return settings.appID.isEmpty ? nil : settings
       }
     } catch {
-      line.seams.log.debug("The app settings were not refreshed: \(error.message)")
+      // Not the message, which can be the server's own text.
+      let end = error.statusCode.map { "HTTP \($0)" } ?? "no answer"
+      line.seams.log.debug("The app settings were not refreshed (\(end))")
       return nil
     }
   }
