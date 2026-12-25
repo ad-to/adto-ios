@@ -308,6 +308,22 @@ final class LinkApiTests: XCTestCase {
     }
   }
 
+  /// The copy itself has to end: the text of all of it could fill the memory.
+  func testDatesAndTheOtherFieldsCountBeforeAnyTextIsMade() {
+    var request = AdtoLinkRequest(slug: "s")
+    let count = LinkBody.maxBytes / 27
+    request.metadata = ["days": .array(Array(repeating: .date(IsoTime.date(ms: 0)), count: count - 10))]
+    XCTAssertNoThrow(try LinkBody.copy(request))
+    request.metadata = ["days": .array(Array(repeating: .date(IsoTime.date(ms: 0)), count: count + 1))]
+    XCTAssertThrowsError(try LinkBody.copy(request))
+
+    let half = String(repeating: "a", count: LinkBody.maxBytes / 2)
+    request.metadata = ["text": .string(half)]
+    XCTAssertNoThrow(try LinkBody.copy(request))
+    request.ogDescription = half
+    XCTAssertThrowsError(try LinkBody.copy(request))
+  }
+
   func testDataThatIsNestedTooDeepIsAnErrorAndNotCut() {
     func nested(_ count: Int) -> [String: AdtoValue] {
       ["a": (0..<count).reduce(.int(1)) { value, _ in .array([value]) }]

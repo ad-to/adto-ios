@@ -63,19 +63,22 @@ struct LinkBody {
 
   private struct TooLarge: Error {}
 
-  /// How long the text of the data so far is at least. A list that has another one many
+  /// How long the text of the request so far is at least. A list that has another one many
   /// times in it is small in the memory of the app and endless as text, so the work has
   /// to end at the limit, not after it.
   private var bytes = 0
 
   /// - Returns: nil when it is too large. A link never loses a part of its data for that.
   static func json(_ request: AdtoLinkRequest) -> JsonObject? {
-    var data = LinkBody()
-    guard let metadata = try? data.object(request.metadata ?? [:], depth: 1) else { return nil }
-    let body: JsonObject = [
+    guard let body = try? copy(request) else { return nil }
+    return Json.object(body).data.count <= maxBytes ? body : nil
+  }
+
+  /// Throws as soon as the text would be too large for sure, before any is made.
+  static func copy(_ request: AdtoLinkRequest) throws -> JsonObject {
+    var body: JsonObject = [
       "slug": .string(request.slug),
       "target": Json(request.target),
-      "metadata": request.metadata.map { _ in .object(metadata) },
       "app_id": Json(request.appId),
       "ios_deep_link_path": Json(request.iosDeepLinkPath),
       "android_deep_link_path": Json(request.androidDeepLinkPath),
@@ -90,7 +93,10 @@ struct LinkBody {
       "adgroup": Json(request.adgroup),
       "creative": Json(request.creative),
     ]
-    return Json.object(body).data.count <= maxBytes ? body : nil
+    var data = LinkBody()
+    for (key, value) in body.pairs { try data.count(key.utf8.count + 3 + (value.string?.utf8.count ?? 0) + 2) }
+    if let metadata = request.metadata { body["metadata"] = .object(try data.object(metadata, depth: 1)) }
+    return body
   }
 
   private mutating func count(_ more: Int) throws {
@@ -126,6 +132,10 @@ struct LinkBody {
     case .string(let text):
       try count(text.utf8.count + 2)
       return .string(text)
+    case .date:
+      // Always 24 characters and the quotes.
+      try count(26)
+      return Json(value)
     default:
       return Json(value)
     }
