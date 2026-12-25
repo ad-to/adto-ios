@@ -155,6 +155,7 @@ final class EventTests: XCTestCase {
     h.adto.identify(customerId: "A")
     h.adto.trackScreenView("inbox of A")
     _ = h.call { await $0.logout() }
+    await h.settle()
     h.adto.identify(customerId: "B")
     h.adto.trackScreenView("home")
     await h.flush()
