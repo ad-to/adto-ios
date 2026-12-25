@@ -3,7 +3,7 @@ import Foundation
 @testable import AdtoSDK
 
 extension Wiring {
-  /// All parts that are built, with a small one for the reports of links.
+  /// The real parts, with a small one for the reports of links.
   static let installAndStandIns = Wiring { core in
     Slots(
       install: InstallRegistrar(core), links: LinkPipeline(core, reports: StandInLinkReports(core)),

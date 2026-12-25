@@ -97,6 +97,23 @@ final class SettingsTests: XCTestCase {
     XCTAssertNil(h.disk[.serverSettings])
   }
 
+  /// The server's text can quote what the app sent.
+  func testTheLogSaysOnlyTheStatusOfAFailedRequest() async {
+    for (reply, end) in [
+      (FakeServer.Reply.error(403, "insufficient_scope"), "HTTP 403"), (.fails(.connection), "no answer"),
+    ] {
+      let h = Harness()
+      var config = Harness.config
+      config.debugLogging = true
+      h.server.reply(to: Self.path, reply)
+      await h.start(config)
+      await h.sceneActive()
+      XCTAssertEqual(
+        h.log.debugLines.filter { $0.contains("app settings") }, ["The app settings were not refreshed (\(end))"])
+      XCTAssertFalse(h.log.debugLines.contains { $0.contains("refused") })
+    }
+  }
+
   /// One without an app would be kept as settings with all the defaults.
   func testAnAnswerThatIsNoSettingsIsNotKept() async {
     for body in ["[]", "{}", "", #"{"ok":true}"#, #"{"app_id":"","username":"acme"}"#, #"{"app_id":7}"#] {
