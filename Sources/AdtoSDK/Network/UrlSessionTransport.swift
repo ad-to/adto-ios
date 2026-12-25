@@ -56,6 +56,10 @@ final class UrlSessionTransport: HttpTransport {
     /// Stops a request that is still waiting for its connection. One whose body is
     /// on its way, or whose answer has begun, is left alone: the server can have
     /// counted it. A request without a body has nothing to go by but its answer.
+    ///
+    /// The system counts the sent bytes a moment late. So in rare cases, 1 of 300
+    /// in a measurement, "not sent" is said of a request that the server has.
+    /// Whoever sends it again must use the same attempt id, or it counts twice.
     func withdraw(_ task: URLSessionTask) {
       let answer: Reply? = running.withLock { running in
         guard let exchange = running[task.taskIdentifier], exchange.response == nil, task.countOfBytesSent == 0
