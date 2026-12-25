@@ -129,6 +129,23 @@ final class StartTests: XCTestCase {
     XCTAssertEqual(log.entries, ["on screen", "linksReady"], "one start, not two")
   }
 
+  func testAYesThatFailedStartsOnceAtTheScreen() async {
+    h = Harness(wiring: log.wiring)
+    h.disk[.sdkState] = #"{"enabled":false}"#
+    h.disk.failReads(of: .sdkState)
+    h.disk.failDeletes(of: .eventQueue)
+    await h.start()
+    let error = await h.core { core -> AdtoError? in
+      if case .failure(let error) = core.setEnabled(true) { return error }
+      return nil
+    }
+    XCTAssertEqual(error?.message, "Could not clear queued events")
+    h.disk.failReads(of: .sdkState, false)
+    h.disk.failDeletes(of: .eventQueue, false)
+    await h.sceneActive()
+    XCTAssertEqual(log.entries, ["on screen", "linksReady"], "one start, not two")
+  }
+
   /// Also when the server knows the install. The yes is only saved, and the first
   /// screen starts the rest.
   func testAYesBeforeTheScreenSendsNothingForARegisteredInstallEither() async throws {

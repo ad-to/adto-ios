@@ -13,7 +13,8 @@ All notable changes to adto-ios are listed here. The format is based on
 - The public API: `Adto.shared` with all its calls and types. The calls for links and
   installs do nothing yet.
 - The choice about collection, saved on the phone and shared with the Flutter SDK. An opt-out also
-  stops a request that is still waiting for its connection.
+  stops a request that is still waiting for its connection. An opt-out that could not be
+  finished is tried again when the user comes back to the running app.
 - The start: with the first screen the SDK reads the account's settings and sends the events that
   wait on the phone. It sends no event for a new install before the user sees the app.
 - Customers and events: `identify`, `logout`, `trackEvent`, `trackConversion`, `trackScreenView` and
