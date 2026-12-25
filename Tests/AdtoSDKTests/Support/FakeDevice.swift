@@ -38,6 +38,7 @@ final class FakeDevice: DeviceAccess {
   private struct State {
     var values = Values()
     var reads: [Read] = []
+    var answered: [Read] = []
     var holds: [Read: Hold] = [:]
   }
 
@@ -50,6 +51,9 @@ final class FakeDevice: DeviceAccess {
 
   /// Every read, in the order in which they were asked for.
   var reads: [Read] { state.withLock { $0.reads } }
+
+  /// Those of them that the phone really did: they were not cancelled before.
+  var answered: [Read] { state.withLock { $0.answered } }
 
   /// From now on this read answers only after `release`.
   func hold(_ read: Read) -> Hold {
@@ -66,7 +70,10 @@ final class FakeDevice: DeviceAccess {
     }
     await hold?.wait()
     guard !Task.isCancelled else { return nil }
-    return state.withLock { value(&$0.values) }
+    return state.withLock { state in
+      state.answered.append(read)
+      return value(&state.values)
+    }
   }
 
   func appInfo() async -> AppInfo? { await answer(.appInfo) { $0.appInfo } }

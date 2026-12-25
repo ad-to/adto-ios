@@ -18,6 +18,8 @@ All notable changes to adto-ios are listed here. The format is based on
   wait on the phone. It sends no event for a new install before the user sees the app.
 - The registration of the install, with its answer in `installs` and `currentInstall`, and the daily
   sign that a phone is active. An install that the Flutter SDK registered is not registered again.
+- The link that a user copied before the install and the Apple Ads token go with the registration, or
+  after it when they come late. `installs` gives the new answer when that changes it.
 - Links that open the app reach it, through `linkClicks`, `getInitialLink` and `handleUrl`: in
   order, once, and also with collection off. With collection on each one is reported, comes with
   `linkResolution`, and is named by the events after it.
@@ -26,6 +28,7 @@ All notable changes to adto-ios are listed here. The format is based on
   `flush`. Events wait on the phone until the server has them.
 - `getAttributionData`: the server's answer about the install, from memory or asked for again.
 - `diagnostics()`: what is wrong with the start, the key, the bundle ID, the URL scheme and the link
-  domains. After another AdTo SDK in the same app this one does not start, and says so.
+  domains. After another AdTo SDK in the same app this one does not start, and says so. The published
+  Flutter and React Native SDKs are not recognised yet.
 - Inside the package: signed requests, the correction of a wrong phone clock and the rules for link
   addresses.

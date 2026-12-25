@@ -456,6 +456,34 @@ final class ClockTests: XCTestCase {
     XCTAssertEqual(h.server.requests.count, 1)
   }
 
+  /// The question is asked again for the second request: what the report is about can
+  /// be gone by then.
+  func testAReportThatNobodyWantsAnyMoreIsNotSent() async throws {
+    let h = Harness()
+    h.server.aheadMs = Self.gapMs
+    refuseOutsideTheWindow(h)
+    await h.start()
+    await h.core { $0.state.setInstallID("one") }
+    let answers = h.server.holdAnswers(to: "/api/v1/app-opens")
+    var call = Self.open
+    call.isWanted = { $0.installID == "one" }
+    let client = ApiClient(h.line)
+    let sent = h.call { [call] _ in try await client.send(call)?.status }
+    await h.settle()
+    XCTAssertEqual(h.server.requests.count, 1)
+    await h.core { $0.state.setInstallID("two") }
+    answers.release()
+    await h.settle()
+    let status = try await sent.value()
+    XCTAssertNil(status)
+    XCTAssertEqual(h.server.requests.count, 1)
+    let second = try await send(h, call)
+    XCTAssertNil(second)
+    XCTAssertEqual(h.server.requests.count, 1)
+    let permits = await h.core { $0.openPermits }
+    XCTAssertEqual(permits, 0)
+  }
+
   /// Both requests together have the time of one call.
   func testNothingIsSentAfterTheCallerGaveUp() async throws {
     let h = Harness()

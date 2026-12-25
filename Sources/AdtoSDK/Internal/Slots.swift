@@ -159,9 +159,9 @@ struct Slots {
   var insight: any InsightSlot = NoInsight()
 }
 
-// MARK: - Until a part is built
+// MARK: - Without a part
 
-// These do nothing. They still answer whoever waits for an answer.
+// For tests: these do nothing. They still answer whoever waits for an answer.
 
 final class NoInstall: InstallSlot {
   func collectionOn(_ cause: CollectionCause) {}

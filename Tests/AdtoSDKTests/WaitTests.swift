@@ -112,6 +112,36 @@ final class WaitTests: XCTestCase {
     await h.settle()
   }
 
+  /// Between the start of the job and the read itself there are some steps, and a no can
+  /// come before each of them.
+  func testANoBeforeTheReadHasBegunStopsIt() async throws {
+    for steps in 0..<50 {
+      let h = Harness(wiring: .standIns)
+      await h.start()
+      let answer = Answer<Bool>()
+      h.jobs.pause()
+      h.line.post { line in
+        let generation = line.core.generation
+        line.core.start { line in
+          answer.give(await line.read(generation: generation) { await line.seams.device.clearPasteboard() })
+        }
+      }
+      var isOver = false
+      for _ in 0..<steps where !h.jobs.step() { isOver = true }
+      let atTheNo = Locked(0)
+      h.line.post { [device = h.device] line in
+        _ = line.core.setEnabled(false)
+        atTheNo.withLock { $0 = device.answered.count }
+      }
+      h.jobs.resume()
+      await h.settle()
+      XCTAssertTrue(answer.isGiven)
+      XCTAssertEqual(h.device.answered.count, atTheNo.withLock { $0 }, "after \(steps) steps")
+      if isOver { return XCTAssertGreaterThan(steps, 3) }
+    }
+    XCTFail("the read never ends")
+  }
+
   func testNoReadStartsAfterANo() async throws {
     let generation = await h.core { $0.generation }
     try await h.adto.setEnabled(false)

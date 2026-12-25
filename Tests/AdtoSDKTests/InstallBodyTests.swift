@@ -213,7 +213,7 @@ final class InstallBodyTests: XCTestCase {
     ]
     for read in reads { _ = h.device.hold(read) }
     await h.open()
-    XCTAssertEqual(Set(h.device.reads), Set(reads).union([.installDates]))
+    XCTAssertEqual(Set(h.device.reads), Set(reads).union([.installDates, .pasteboardHasLink]))
     await h.advance(3_000)
     XCTAssertEqual(h.server.installs.count, 1)
   }

@@ -219,6 +219,13 @@ final class EventSenderTests: XCTestCase {
       await h.settle()
       XCTAssertEqual(h.disk.events.count, isKept ? 1 : 0, "\(reply)")
     }
+    // Something in between, such as the sign-in page of a Wi-Fi network, has not taken them.
+    let h = await opened()
+    h.server.tellsTime = false
+    h.adto.trackEvent("a")
+    _ = h.call { await $0.flush() }
+    await h.settle()
+    XCTAssertEqual(h.disk.events.count, 1)
   }
 
   func testTheInstallHearsFromTheAnswer() async {

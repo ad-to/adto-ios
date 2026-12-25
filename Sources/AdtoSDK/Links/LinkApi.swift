@@ -4,6 +4,8 @@
 final class LinkApi: LinkApiSlot {
   /// How long a new link waits for the app's bundle id, and then goes without.
   static let readLimitMs: Int64 = 1_500
+  /// The server refuses the whole link when it is longer.
+  static let maxBundleIDLength = 255
 
   private unowned let core: Core
 
@@ -46,12 +48,13 @@ final class LinkApi: LinkApiSlot {
 
   /// With it the server gives a new link to this app. Without it, an account with several
   /// apps gets the link for its oldest one. An `app_id` in the request wins. Nil when the
-  /// phone does not tell it in time.
+  /// phone does not tell it in time, or when it is longer than the server takes.
   ///
   /// Not from `DeviceValues`, whose reads end with a no: this call needs no consent.
   private static func bundleID(_ line: AdtoLine) async -> String? {
     let device = line.seams.device
-    return await line.seams.within(readLimitMs) { await device.appInfo()?.bundleID }
+    let bundleID = await line.seams.within(readLimitMs) { await device.appInfo()?.bundleID }
+    return bundleID.flatMap { $0.utf16.count <= maxBundleIDLength ? $0 : nil }
   }
 
   /// Every way through `work` answers.

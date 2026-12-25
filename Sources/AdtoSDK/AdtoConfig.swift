@@ -58,9 +58,9 @@ public enum AdtoCollection: Sendable {
   /// A device id, the model, screen, network type and display settings. On by
   /// default.
   case deviceTier
-  /// An AdTo link that the user copied before the install, read once at the
-  /// first launch. iOS may ask the user. By default as set in the dashboard,
-  /// else on.
+  /// An AdTo link that the user copied before the install, read at each launch
+  /// until the install is registered. iOS may ask the user. By default as set in
+  /// the dashboard, else on.
   case pasteboard
   /// The Apple Ads attribution token. No question to the user. Off by default.
   case appleSearchAdsToken

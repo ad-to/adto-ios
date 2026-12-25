@@ -28,6 +28,10 @@ final class InstallRegistrar: InstallSlot {
   private var waiting: [Answer<Void>] = []
 
   private(set) var registeredThisProcess = false
+  /// Whether `store.current` is surely of this phone: a try could compare the two, or
+  /// this process registered it. When the phone does not tell its date in time, only
+  /// events name the id in the file.
+  private(set) var isChecked = false
 
   init(_ core: Core) {
     self.core = core
@@ -186,10 +190,12 @@ final class InstallRegistrar: InstallSlot {
     // A no may have ended the read of the dates. A file without them could not be
     // told from that of another install, so none is written.
     guard core.canSend(generation) else { return .over(.failed(.interrupted)) }
-    if store.saved()?.isOfThisPhone(dates) == false {
+    let saved = store.saved()
+    if saved?.isOfThisPhone(dates) == false {
       // The id came with the same backup.
       core.state.setInstallID(nil)
     }
+    if saved?.documentsCreatedMs == nil || dates?.documentsCreatedMs != nil { isChecked = true }
     switch store.begin(dates, nowMs: core.seams.clock.wallMs()) {
     case .start(let state): return .register(state)
     case .inFlight(let leftMs): return .over(.inFlight(leftMs: leftMs))
@@ -210,6 +216,7 @@ final class InstallRegistrar: InstallSlot {
     store.registered(id, nowMs: core.seams.clock.wallMs())
     core.state.setInstallID(id)
     registeredThisProcess = true
+    isChecked = true
     core.seams.log.debug("The install is registered")
     core.publish(install)
     if core.canSend(generation) { core.slots.claims.afterRegistered(install, generation: generation) }

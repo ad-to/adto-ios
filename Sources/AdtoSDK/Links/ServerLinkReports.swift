@@ -161,12 +161,12 @@ extension Core {
     (slots.links as? LinkPipeline)?.reports as? ServerLinkReports
   }
 
-  /// Whether the first try to register the install has looked at the file of the
-  /// install. Until then the file and `installID` can be those of another phone, whose
+  /// Whether a try to register the install has compared the file of the install with
+  /// this phone. Until then the file and `installID` can be those of another phone, whose
   /// backup this one got.
   fileprivate var isInstallFileChecked: Bool {
     guard let registrar else { return true }
-    return registrar.store.current != nil
+    return registrar.isChecked
   }
 
   /// For before that: the install id in the file, when the file is of this phone.

@@ -15,6 +15,7 @@ Never report a security problem in public. Write to hello@adto.app with `SECURIT
 | `Sources/AdtoSDK/Network/` | `ApiClient` signs and sends requests, `ServerClock` corrects the phone's clock, `RetryPolicy` says what is sent again, `UrlSessionTransport` is the real network |
 | `Sources/AdtoSDK/Settings/` | The account's settings: the model, the saved copy and the request |
 | `Sources/AdtoSDK/Install/` | `InstallRegistrar` registers the install and says when it is tried again, `InstallStateStore` keeps how far that is, `InstallBody` says what is sent, `DevicePing` counts the active days |
+| `Sources/AdtoSDK/Claims/` | What the pasteboard and Apple Ads know about the install. `LateClaims` gives it to the registration or claims it later, `PasteboardGate` reads and clears the pasteboard and says which links count |
 | `Sources/AdtoSDK/Events/` | `Telemetry` makes the events of the app's calls, with `EventMetadata` and `ScreenParams` for its values. `EventQueue` keeps them on the phone until they are sent, `EventSender` sends a batch |
 | `Sources/AdtoSDK/Insight/` | What the app can ask about: `AttributionRead` asks the server for the attribution, `Diagnostics` compares the app with the account's settings |
 | `Sources/AdtoSDK/Links/` | Which addresses are AdTo links, and which came twice. `LinkPipeline` takes a link from its arrival to the app and knows which one started it, `LinkDelivery` keeps the order and holds the newest link for the first listener. `ServerLinkReports` tells the server about a link and asks where it leads, behind the protocol `LinkReports`. `LinkApi` has the app's own calls about links |
@@ -23,7 +24,7 @@ Never report a security problem in public. Write to hello@adto.app with `SECURIT
 | `Sources/AdtoShared/Copied/` | **Copied from flutter_adto. Do not edit here.** Swift 5 language mode |
 | `Sources/AdtoShared/SharedReads.swift` | Passes calls on to the copied files, whose types are internal |
 | `Tests/AdtoSDKTests/` | Tests that need no iPhone. They run on macOS and on the simulator |
-| `Tests/AdtoSDKTests/Support/` | The fake server, clock, disk and phone, and `Harness`, which puts the whole SDK on them. `StandIns` are small parts behind `Core`, for the tests of what `Core` gives them. `InstallSupport` has what the tests of the install share. `BehaviourFile` and `BehaviourRun` run the shared cases. `LocalServer` is a real server on this machine, for the tests of the real network |
+| `Tests/AdtoSDKTests/Support/` | The fake server, clock, disk and phone, and `Harness`, which puts the whole SDK on them. `StandIns` are small parts behind `Core`, for the tests of what `Core` gives them. `InstallSupport` has what the tests of the install share, `ClaimSupport` what those of the late signals do. `BehaviourFile` and `BehaviourRun` run the shared cases. `LocalServer` is a real server on this machine, for the tests of the real network |
 | `Tests/Shared/`, `Tests/Fixtures/` | **Copied from flutter_adto. Do not edit here.** |
 | `Tests/BehaviourCases/` | **Copied from flutter_adto. Do not edit here.** What every AdTo SDK must do, as cases. The commit is in `source.txt` |
 | `Tests/FlutterState/` | Files that the Flutter SDK wrote, for the test that this SDK goes on from them |
@@ -90,18 +91,27 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   number that the server has not refused, not the one that was reported last.
 - **No report names the install of another phone.** A backup brings the SDK's files along, so the
   file of the install is compared with this phone, and one of another phone is dropped. When the
-  phone does not tell its date in time, a try to register keeps the file as it is.
+  phone does not tell its date in time, a try to register keeps the file as it is, and in that launch only
+  events name its id: no claim, no open of a link and no question about the install does.
 - **An answer without `x-request-id` is not from AdTo.** The sign-in page of a Wi-Fi network or a
   gateway says nothing about a link, whatever its status is.
 - **Data of a link is never cut.** `createLink` fails when the request is over 1 MB, or when the
   data is nested deeper than 32 levels. Only a number that JSON does not have is left out.
 - **A new link names this app** (`package_name` and `platform`), because an account can have several.
-  The app itself asks for the link, so this needs no consent and is read after a no too.
+  The app itself asks for the link, so this needs no consent and is read after a no too. A bundle ID
+  that the server would refuse is left out, so that the link is still made.
 - **A saved event stays as it is.** Its line in the file never changes, because another version of
   the SDK can have put keys into it that this one doesn't know.
 - **One install has one attempt id.** It is saved before the first request and stays the same in
   every try, also after a request that was not sent: the phone can't always know that. A new id
   would count the install twice. What the server answered is saved after a no too.
+- **The pasteboard belongs to the user.** It is read once per launch, and again
+  after a no and a yes, until the install is registered,
+  never for one that the server lost. What is no AdTo link with a tap or a name is thrown away at
+  once. It is cleared only when the server used the link and nothing was copied since the read began.
+- **The install waits for no signal without a limit.** What comes later is claimed, for the install
+  that the record of the registration names at that moment, never for an id that only
+  `getAttributionData` was told. Only an answer with the server's id says that the server has it.
 - **`identify` saves the customer, then the event, then the values.** The saved values stop a repeat,
   so they come last: a process that ends in between must not lose the customer or the event. Their
   text is the same in all AdTo SDKs.

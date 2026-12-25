@@ -147,6 +147,30 @@ final class AttributionTests: XCTestCase {
     XCTAssertEqual(h.server.lines, [])
   }
 
+  /// The id can be that of another phone, whose backup brought both files along.
+  func testAnIdThatNobodyComparedWithThisPhoneIsNotAskedFor() async throws {
+    let slow = await later(Self.withoutDeviceID, screen: false)
+    await slow.relaunch()
+    _ = slow.device.hold(.installDates)
+    slow.adto.initialize(Self.withoutDeviceID)
+    let call = await ask(slow)
+    XCTAssertFalse(call.isDone)
+    await slow.advance(10_000)
+    let withoutDates = try await call.value()
+    XCTAssertNil(withoutDates)
+    XCTAssertEqual(slow.server.lines, [])
+
+    // Only a try to register compares such a file.
+    let failed = await later(Self.withoutDeviceID, screen: false)
+    await failed.relaunch()
+    failed.disk[.install] = SavedInstall.text(
+      "failed", agoMs: 1_000, ["package_first_install_ts": .int(1_798_000_000_000)])
+    failed.adto.initialize(Self.withoutDeviceID)
+    let beforeTheTry = try await ask(failed).value()
+    XCTAssertNil(beforeTheTry)
+    XCTAssertEqual(failed.server.lines, [])
+  }
+
   // MARK: - Collection off
 
   func testWithCollectionOffNothingIsAsked() async throws {

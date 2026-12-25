@@ -265,7 +265,9 @@ public final class Adto: Sendable {
 
   /// The install's attribution, from memory or the server. Nil if the server
   /// knows no install. While collection is off the server is not asked, so it is
-  /// nil unless this launch has the answer already. Throws `AdtoError`, or
+  /// nil unless this launch has the answer already. It does not wait for the
+  /// registration: until the install is registered this is nil, or the answer about
+  /// an earlier install on this phone. At the first launch use `installs`. Throws `AdtoError`, or
   /// `CancellationError` when the caller's task is cancelled.
   public func getAttributionData() async throws -> AdtoInstall? {
     try requireStart()
