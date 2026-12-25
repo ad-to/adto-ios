@@ -228,7 +228,9 @@ final class StartTests: XCTestCase {
 
   // MARK: - What an earlier launch could not find out
 
-  func testTheLateSignalsComeAfterTheInstallAndNotAtAYes() async throws {
+  /// Neither at a yes, nor in the launch that registers the install: what comes
+  /// late there goes with that.
+  func testTheLateSignalsComeWithALaterLaunchAfterItsScreen() async throws {
     let claims = CountingClaims()
     h = Harness(
       wiring: Wiring { core in
@@ -236,14 +238,30 @@ final class StartTests: XCTestCase {
       })
     let answer = h.server.holdAnswers(to: "/api/v1/app-installs")
     await h.open()
-    XCTAssertEqual(claims.count, 0)
     answer.release()
     await h.settle()
+    XCTAssertEqual(claims.count, 0, "this launch registered the install")
+
+    await h.relaunch()
+    await h.start()
+    XCTAssertEqual(claims.count, 0, "no screen yet")
+    await h.sceneActive()
     XCTAssertEqual(claims.count, 1)
     try await h.adto.setEnabled(false)
     try await h.adto.setEnabled(true)
     await h.settle()
     XCTAssertEqual(claims.count, 1, "the user has not opened the app again")
+
+    // An install that fails: what an earlier launch left is still open.
+    await h.relaunch()
+    h.disk[.sdkState] = nil
+    h.server.reply(to: "/api/v1/app-installs", .error(500, "down"))
+    let failed = h.server.holdAnswers(to: "/api/v1/app-installs")
+    await h.open()
+    XCTAssertEqual(claims.count, 1, "it waits for the try")
+    failed.release()
+    await h.settle()
+    XCTAssertEqual(claims.count, 2)
 
     // A no while the install is on its way.
     await h.relaunch()
@@ -253,7 +271,7 @@ final class StartTests: XCTestCase {
     try await h.adto.setEnabled(false)
     second.release()
     await h.settle()
-    XCTAssertEqual(claims.count, 1)
+    XCTAssertEqual(claims.count, 2)
   }
 
   // MARK: - Before the phone is unlocked

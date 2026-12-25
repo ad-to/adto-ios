@@ -111,7 +111,10 @@ final class Core {
     start { line in
       await install()
       await line.run { line in
-        if line.core.canSend(generation) { line.core.slots.claims.lateClaimAtStart(generation: generation) }
+        let slots = line.core.slots
+        // This launch may have registered it after all. Then nothing is left over.
+        guard line.core.canSend(generation), !slots.install.registeredThisProcess else { return }
+        slots.claims.lateClaimAtStart(generation: generation)
       }
     }
   }

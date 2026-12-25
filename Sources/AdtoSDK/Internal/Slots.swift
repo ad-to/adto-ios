@@ -59,7 +59,8 @@ protocol ClaimsSlot: AnyObject {
   func signals(isRecovery: Bool, generation: Int) -> Job<InstallSignals>
   /// The server answered the install.
   func afterRegistered(_ install: AdtoInstall, generation: Int)
-  /// A later launch, after its first screen.
+  /// A later launch, after its first screen. Not called when this one registered the
+  /// install.
   func lateClaimAtStart(generation: Int)
   /// Part of the opt-out command.
   func collectionOff()

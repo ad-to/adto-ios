@@ -15,6 +15,7 @@ extension Wiring {
 final class StandInInstall: InstallSlot {
   private unowned let core: Core
   private var isTrying = false
+  private(set) var registeredThisProcess = false
   private var waiting: [Answer<Void>] = []
   init(_ core: Core) { self.core = core }
 
@@ -33,7 +34,10 @@ final class StandInInstall: InstallSlot {
 
   private func ended(_ id: String?) {
     isTrying = false
-    if let id { core.state.setInstallID(id) }
+    if let id {
+      core.state.setInstallID(id)
+      registeredThisProcess = true
+    }
     for answer in waiting { answer.give(()) }
     waiting = []
   }
@@ -41,7 +45,6 @@ final class StandInInstall: InstallSlot {
   func collectionOff() {}
   func foreground() {}
   var installID: String? { core.state.installID }
-  var registeredThisProcess: Bool { false }
   func registeredBefore() -> Job<Bool> {
     let isRegistered = installID != nil
     return { isRegistered }
