@@ -1,0 +1,239 @@
+import Foundation
+import XCTest
+
+@testable import AdtoSDK
+
+/// The real transport against a real server on this machine. A stand-in inside
+/// `URLSession` (`URLProtocol`) would leave out what matters here: sign-in
+/// headers, redirects, slow answers and the end of a connection are the work of
+/// the system below it.
+final class UrlSessionTransportTests: XCTestCase {
+  // MARK: - One request, one answer
+
+  func testARequestAndItsAnswer() async throws {
+    let server = try await LocalServer { _, _ in
+      .http("201 Created", ["X-Request-Id: r-1", "DATE: Fri, 25 Dec 2026 12:00:00 GMT"], #"{"ok":"é"}"#)
+    }
+    let permit = SendPermit()
+    let response = try await UrlSessionTransport().send(
+      request("\(server.url)/api/v1/links?a=b+c%26", method: "POST", body: #"{"slug":"é"}"#), permit: permit)
+    XCTAssertEqual(response?.status, 201)
+    XCTAssertEqual(response?.body, Data(#"{"ok":"é"}"#.utf8))
+    XCTAssertEqual(response?.headers["x-request-id"], "r-1")
+    XCTAssertEqual(response?.headers["date"], "Fri, 25 Dec 2026 12:00:00 GMT")
+    XCTAssertFalse(permit.begin(), "the permit was used")
+
+    let seen = try XCTUnwrap(server.requests.first)
+    XCTAssertEqual(server.requests.count, 1)
+    XCTAssertEqual(seen.line, "POST /api/v1/links?a=b+c%26")
+    XCTAssertEqual(seen.body, Data(#"{"slug":"é"}"#.utf8))
+    XCTAssertEqual(seen.headers["authorization"], "Bearer key")
+    XCTAssertEqual(seen.headers["user-agent"], "adto-ios/1")
+    // Not the languages of the user.
+    XCTAssertEqual(seen.headers["accept-language"], "*")
+    XCTAssertNil(seen.headers["cookie"])
+  }
+
+  func testNothingIsKeptFromOneRequestToTheNext() async throws {
+    let server = try await LocalServer { _, number in
+      .http("200 OK", ["Set-Cookie: a=b; Max-Age=1000", "Cache-Control: max-age=1000", "ETag: \"1\""], "\(number)")
+    }
+    let transport = UrlSessionTransport()
+    var bodies: [String] = []
+    for _ in 0..<2 {
+      let response = try await transport.send(request("\(server.url)/a"), permit: nil)
+      bodies.append(String(decoding: response?.body ?? Data(), as: UTF8.self))
+    }
+    XCTAssertEqual(bodies, ["1", "2"])
+    XCTAssertNil(server.requests.last?.headers["cookie"])
+    XCTAssertNil(server.requests.last?.headers["if-none-match"])
+  }
+
+  func testARedirectIsAnAnswerAndIsNotFollowed() async throws {
+    let server = try await LocalServer { _, _ in .http("302 Found", ["Location: /elsewhere"], "moved") }
+    let response = try await UrlSessionTransport().send(request("\(server.url)/a"), permit: nil)
+    XCTAssertEqual(response?.status, 302)
+    XCTAssertEqual(response?.headers["location"], "/elsewhere")
+    XCTAssertEqual(server.requests.map(\.line), ["GET /a"])
+  }
+
+  // MARK: - 401
+
+  func testARefusalKeepsItsBody() async throws {
+    for headers in [[], ["WWW-Authenticate: Bearer realm=\"x\""]] {
+      let server = try await LocalServer { _, _ in .http("401 Unauthorized", headers, "why") }
+      let response = try await UrlSessionTransport().send(
+        request("\(server.url)/a", method: "POST", body: "{}"), permit: nil)
+      XCTAssertEqual(response?.status, 401)
+      XCTAssertEqual(response?.body, Data("why".utf8))
+      XCTAssertEqual(server.requests.count, 1)
+    }
+  }
+
+  /// The system would send it a second time by itself.
+  func testARefusalThatAsksForAPasswordIsOneRequest() async throws {
+    for header in ["Basic realm=\"x\"", "Digest realm=\"x\", nonce=\"y\""] {
+      let server = try await LocalServer { _, _ in
+        .http("401 Unauthorized", ["WWW-Authenticate: \(header)", "x-request-id: r"], "why")
+      }
+      let transport = UrlSessionTransport()
+      let response = try await transport.send(request("\(server.url)/a", method: "POST", body: "{}"), permit: nil)
+      XCTAssertEqual(response?.status, 401, header)
+      XCTAssertEqual(response?.headers["x-request-id"], "r", header)
+      _ = try await transport.send(request("\(server.url)/b"), permit: nil)
+      XCTAssertEqual(server.requests.map(\.line), ["POST /a", "GET /b"], header)
+    }
+  }
+
+  /// With everything real but the phone: the refusal tells the time, and the
+  /// same call goes out once more on it.
+  func testARefusalCorrectsTheClock() async throws {
+    let aheadMs: Int64 = 3 * 3_600_000
+    let server = try await LocalServer { _, number in
+      let date = "Date: \(HttpDateText.text(ms: SystemClock().wallMs() + aheadMs))"
+      return number == 1
+        ? .http("401 Unauthorized", [date, "x-request-id: r"], #"{"error":{"code":"stale_timestamp"}}"#)
+        : .http("200 OK", [date, "x-request-id: r"], #"{"ok":true}"#)
+    }
+    let line = AdtoLine(
+      seams: Seams(
+        clock: SystemClock(), scheduler: SystemScheduler(), jobs: SystemJobs(), transport: UrlSessionTransport(),
+        files: FakeDisk(), device: FakeDevice(), log: FakeLog()))
+    var config = AdtoConfig(apiKey: "key")
+    config.baseUrl = server.url
+    Adto(line: line).initialize(config)
+    let call = ApiCall(
+      method: .post, path: "/api/v1/app-opens", body: ["slug": .string("s")], origin: .sdk(generation: 0))
+    // The start is in the queue, and a job does not wait for the queue.
+    _ = await result(on: line) { $0.core.isEnabled }
+    let json = try await ApiClient(line).json(call, failure: "Failed")
+    XCTAssertEqual(json, .object(["ok": .bool(true)]))
+
+    let times = server.requests.compactMap { $0.headers["x-adto-timestamp"].flatMap { Int64($0) } }
+    XCTAssertEqual(times.count, 2)
+    XCTAssertEqual(Double((times.last ?? 0) - (times.first ?? 0)), Double(aheadMs / 1000), accuracy: 5)
+    for request in server.requests {
+      let time = try XCTUnwrap(request.headers["x-adto-timestamp"].flatMap { Int64($0) })
+      let signature = Signature.headers(apiKey: "key", body: request.body, timeMs: time * 1000)[1].value
+      XCTAssertEqual(request.headers["x-adto-signature"], signature, "of the bytes that arrived")
+    }
+  }
+
+  // MARK: - No answer
+
+  func testAServerThatSaysNothing() async throws {
+    let server = try await LocalServer { _, _ in .silence }
+    let began = SystemClock().monoMs()
+    let error = await failure(request("\(server.url)/a", timeoutMs: 300))
+    XCTAssertEqual(error, .timedOut)
+    XCTAssertTrue((300..<5_000).contains(SystemClock().monoMs() - began))
+    XCTAssertEqual(server.requests.count, 1)
+  }
+
+  /// The time limit of the system starts again with every byte.
+  func testAnAnswerThatNeverEnds() async throws {
+    let server = try await LocalServer { _, _ in .drip }
+    let began = SystemClock().monoMs()
+    let error = await failure(request("\(server.url)/a", timeoutMs: 500))
+    XCTAssertEqual(error, .timedOut)
+    XCTAssertTrue((500..<5_000).contains(SystemClock().monoMs() - began))
+    try await until { server.closed == 1 }
+  }
+
+  func testNobodyThere() async throws {
+    let server = try await LocalServer { _, _ in .silence }
+    let url = server.url
+    server.stop()
+    try await until { await failure(request("\(url)/a", timeoutMs: 2_000))?.text.contains("-1004") == true }
+    let error = await failure(request("\(url)/a"))
+    XCTAssertEqual(error?.kind, .connection)
+  }
+
+  func testAServerWithoutTLS() async throws {
+    let server = try await LocalServer { _, _ in .http("400 Bad Request") }
+    let error = await failure(request("https://127.0.0.1:\(server.port)/a?device_id=a1b2c3d4", timeoutMs: 5_000))
+    XCTAssertEqual(error?.kind, .tls)
+    XCTAssertEqual(error?.text.contains("a1b2c3d4"), false)
+  }
+
+  func testAnAddressThatIsNone() async {
+    for url in ["", "/api/v1/links", "https://", "nonsense"] {
+      let error = await failure(request(url))
+      XCTAssertEqual(error?.kind, .connection, url)
+    }
+  }
+
+  // MARK: - Not sent, or not to the end
+
+  func testARevokedPermitSendsNothing() async throws {
+    let server = try await LocalServer { _, _ in .http("200 OK") }
+    let permit = SendPermit()
+    permit.revoke()
+    let transport = UrlSessionTransport()
+    let response = try await transport.send(request("\(server.url)/a"), permit: permit)
+    XCTAssertNil(response)
+    // A later one arrives, so an earlier one would have too.
+    _ = try await transport.send(request("\(server.url)/b"), permit: SendPermit())
+    XCTAssertEqual(server.requests.map(\.line), ["GET /b"])
+    XCTAssertEqual(server.connections, 1)
+  }
+
+  func testACancelledRequestEndsAtOnce() async throws {
+    let server = try await LocalServer { _, _ in .silence }
+    let sent = Task { [url = server.url] in await failure(request("\(url)/a")) }
+    try await until { server.requests.count == 1 }
+    let began = SystemClock().monoMs()
+    sent.cancel()
+    let error = await sent.value
+    XCTAssertEqual(error, .cancelled)
+    XCTAssertLessThan(SystemClock().monoMs() - began, 3_000)
+    try await until { server.closed == 1 }
+  }
+
+  func testACancelledTaskSendsNothing() async throws {
+    let server = try await LocalServer { _, _ in .http("200 OK") }
+    let permit = SendPermit()
+    let sent = Task { [request = request("\(server.url)/a")] in
+      while !Task.isCancelled { await Task.yield() }
+      do {
+        _ = try await UrlSessionTransport().send(request, permit: permit)
+        return nil as TransportException?
+      } catch {
+        return error as? TransportException
+      }
+    }
+    sent.cancel()
+    let error = await sent.value
+    XCTAssertEqual(error, .cancelled)
+    XCTAssertTrue(permit.begin(), "it was not used")
+    XCTAssertEqual(server.connections, 0)
+  }
+
+  /// Looks again and again, for at most five seconds: here time is real.
+  private func until(
+    _ condition: @Sendable () async -> Bool, file: StaticString = #filePath, line: UInt = #line
+  ) async throws {
+    for _ in 0..<500 {
+      if await condition() { return }
+      try await Task.sleep(nanoseconds: 10_000_000)
+    }
+    XCTFail("this did not happen", file: file, line: line)
+  }
+}
+
+private func request(
+  _ url: String, method: String = "GET", body: String? = nil, timeoutMs: Int64 = 10_000
+) -> HttpRequest {
+  HttpRequest(
+    method: method, url: url, headers: [("Authorization", "Bearer key"), ("User-Agent", "adto-ios/1")],
+    body: body.map { Data($0.utf8) }, timeoutMs: timeoutMs)
+}
+
+private func failure(_ request: HttpRequest) async -> TransportException? {
+  do {
+    _ = try await UrlSessionTransport().send(request, permit: nil)
+    return nil
+  } catch {
+    return error
+  }
+}

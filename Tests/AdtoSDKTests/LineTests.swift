@@ -40,7 +40,8 @@ final class LineTests: XCTestCase {
     let log = SlotLog()
     let time = FakeTime()
     let seams = Seams(
-      clock: time, scheduler: time, jobs: SystemJobs(), transport: NoTransport(), files: FakeDisk(),
+      clock: time, scheduler: time, jobs: SystemJobs(),
+      transport: FakeTransport(server: FakeServer(time: time), process: FakeProcess()), files: FakeDisk(),
       device: FakeDevice(), log: FakeLog())
     let consent = Locked([(generation: Int, enabled: Bool)]())
     let line = AdtoLine(seams: seams, wiring: log.wiring)

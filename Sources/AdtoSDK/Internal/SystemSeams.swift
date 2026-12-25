@@ -59,13 +59,6 @@ final class SystemLog: Logger {
   }
 }
 
-/// Until there is a real one: no request leaves the app.
-struct NoTransport: HttpTransport {
-  func send(_ request: HttpRequest, permit: SendPermit?) async throws(TransportException) -> HttpResponse? {
-    throw TransportException(kind: .connection, text: "This version of the AdTo SDK sends no requests")
-  }
-}
-
 #if canImport(UIKit)
 extension Seams {
   /// The real phone.
@@ -73,7 +66,7 @@ extension Seams {
     clock: SystemClock(),
     scheduler: SystemScheduler(),
     jobs: SystemJobs(),
-    transport: NoTransport(),
+    transport: UrlSessionTransport(),
     files: StateDirectory.system,
     device: SystemDevice(),
     log: SystemLog()
