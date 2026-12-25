@@ -18,8 +18,8 @@ For Flutter and React Native there are finished SDKs:
 
 - The Swift package `AdtoSDK` for iOS 15 and later, in Swift 6 language mode, without dependencies.
   It needs Xcode 26 or later. So far it has only been run on simulators, not on iOS 15 to 25.
-- The public API, `Adto.shared` and its types. `initialize` takes the settings and `diagnostics()`
-  tells about a wrong start. The calls that make or read a link throw. The API can still change.
+- The public API, `Adto.shared` and its types. `initialize` takes the settings. The calls
+  that make or read a link throw. The API can still change.
 - Links that open the app. `linkClicks`, `getInitialLink` and `handleUrl` give the app its AdTo
   links, in order and each one once, also with collection off. A link that comes before the app
   listens waits for up to a minute. What the server knows about a link is not there yet.
@@ -43,6 +43,13 @@ For Flutter and React Native there are finished SDKs:
   `installs` and `currentInstall` give the server's answer. An app that comes from the Flutter SDK
   keeps its install. The link on the pasteboard and the Apple Ads token are not sent yet, so the
   server cannot always tell which link brought the install.
+- `getAttributionData` gives the server's answer about the install at a later launch too. It asks by
+  the device id, or by the install when the app does not let the SDK collect that. With collection off
+  it asks nothing.
+- `diagnostics()` says what is set up wrongly: a start that failed, another AdTo SDK in the same app,
+  a key of the wrong environment, and a bundle ID, URL scheme or link domain that is not as in the
+  dashboard. It sends nothing. It compares with the settings that the SDK last got from the server,
+  and says so when there are none yet.
 - Once a day the server hears that the phone was active, if the app lets the SDK collect the device
   id.
 - Inside the package: the device layer, which reads the app version, install dates, device id,

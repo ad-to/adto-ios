@@ -11,7 +11,7 @@ All notable changes to adto-ios are listed here. The format is based on
 - The Swift package `AdtoSDK` for iOS 15 and later, with its privacy manifest and no
   dependencies.
 - The public API: `Adto.shared` with all its calls and types. The calls that make or
-  read a link, and `getAttributionData`, do nothing yet.
+  read a link do nothing yet.
 - The choice about collection, saved on the phone and shared with the Flutter SDK. An opt-out also
   stops a request that is still waiting for its connection. An opt-out that could not be
   finished is tried again when the user comes back to the running app.
@@ -24,5 +24,8 @@ All notable changes to adto-ios are listed here. The format is based on
   `linkResolution`.
 - Customers and events: `identify`, `logout`, `trackEvent`, `trackConversion`, `trackScreenView` and
   `flush`. Events wait on the phone until the server has them.
+- `getAttributionData`: the server's answer about the install, from memory or asked for again.
+- `diagnostics()`: what is wrong with the start, the key, the bundle ID, the URL scheme and the link
+  domains. A second AdTo SDK in the same app is a start error, and is printed in any case.
 - Inside the package: signed requests, the correction of a wrong phone clock and the rules for link
   addresses.
