@@ -140,6 +140,25 @@ final class LinkApiTests: XCTestCase {
     }
   }
 
+  /// The server refuses a link whose app has a longer one.
+  func testABundleIdThatIsTooLongIsLeftOut() async throws {
+    for (path, call) in Self.calls.prefix(2) {
+      for (length, isSent) in [(255, true), (256, false)] {
+        try await setUp()
+        let bundleID = String(repeating: "a", count: length)
+        h.device.values.appInfo?.bundleID = bundleID
+        await h.start()
+        let running = h.call(call)
+        await h.settle()
+        try await running.value()
+        let body = h.server.requests.first?.body?.object
+        XCTAssertNotNil(body, path)
+        XCTAssertEqual(body?["package_name"], isSent ? .string(bundleID) : nil, "\(path) \(length)")
+        XCTAssertEqual(body?["platform"], isSent ? .string("ios") : nil, "\(path) \(length)")
+      }
+    }
+  }
+
   func testResolvingALinkNamesNobody() async throws {
     await h.start()
     let call = h.call { try await $0.resolveLink(username: "a/b", slug: "ä?") }
