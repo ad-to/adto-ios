@@ -7,7 +7,8 @@
 final class Core {
   unowned let line: AdtoLine
   let seams: Seams
-  private(set) var slots = Slots()
+  private let wiring: Wiring
+  private(set) lazy var slots = wiring.slots(self)
   let serverClock: ServerClock
   private(set) lazy var serverSettings = ServerSettings(core: self)
 
@@ -18,9 +19,9 @@ final class Core {
 
   init(line: AdtoLine, wiring: Wiring) {
     self.line = line
+    self.wiring = wiring
     seams = line.seams
     serverClock = ServerClock(clock: line.seams.clock)
-    slots = wiring.slots(self)
   }
 
   // MARK: - Start

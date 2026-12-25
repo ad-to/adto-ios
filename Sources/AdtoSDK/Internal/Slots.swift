@@ -25,7 +25,8 @@ protocol InstallSlot: AnyObject {
   /// The app came back to the screen.
   func foreground()
 
-  /// From memory. Nil until the server has answered, now or in an earlier launch.
+  /// `SdkStateStore.installID`. Nil until the server has answered, now or in an
+  /// earlier launch.
   var installID: String? { get }
   /// This process registered the install, so late answers are on their way here.
   var registeredThisProcess: Bool { get }
@@ -97,6 +98,7 @@ protocol LinkSlot: AnyObject {
   func collectionOn(_ cause: CollectionCause)
   /// Part of the opt-out command.
   func collectionOff()
+  /// Can come before anything else: an app can listen before it starts the SDK.
   func listenerAdded(_ id: Listeners<AdtoLinkClick>.ID)
   /// Answers when the launch link is known.
   func initialLink(_ answer: Answer<AdtoLinkClick>)
@@ -122,7 +124,8 @@ enum BatchOutcome: Sendable {
 /// The customer and what they do in the app.
 protocol TelemetrySlot: AnyObject {
   func identify(_ user: AdtoUser)
-  /// Forgets the customer at once. Answers when what is queued was sent.
+  /// The state has forgotten the customer already. Answers when what is queued was
+  /// sent. Not called under a no.
   func logout(_ done: Answer<Void>)
   func trackEvent(_ name: String, data: [String: AdtoValue])
   func trackConversion(_ conversion: AdtoConversion)
@@ -145,7 +148,7 @@ struct Slots {
   var claims: any ClaimsSlot = NoClaims()
   var links: any LinkSlot = NoLinks()
   var linkApi: any LinkApiSlot = NoLinkApi()
-  var telemetry: any TelemetrySlot = NoTelemetry()
+  var telemetry: any TelemetrySlot
   var insight: any InsightSlot = NoInsight()
 }
 
@@ -195,6 +198,9 @@ final class NoLinkApi: LinkApiSlot {
 }
 
 final class NoTelemetry: TelemetrySlot {
+  private unowned let core: Core
+  init(_ core: Core) { self.core = core }
+
   func identify(_ user: AdtoUser) {}
   func logout(_ done: Answer<Void>) { done.give(()) }
   func trackEvent(_ name: String, data: [String: AdtoValue]) {}

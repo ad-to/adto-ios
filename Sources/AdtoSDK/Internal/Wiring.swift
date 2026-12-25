@@ -3,13 +3,13 @@
 struct Wiring: Sendable {
   var slots: @Sendable (Core) -> Slots
 
-  static let complete = Wiring { _ in
+  static let complete = Wiring { core in
     Slots(
       install: NoInstall(),
       claims: NoClaims(),
       links: NoLinks(),
       linkApi: NoLinkApi(),
-      telemetry: NoTelemetry(),
+      telemetry: NoTelemetry(core),
       insight: NoInsight()
     )
   }
