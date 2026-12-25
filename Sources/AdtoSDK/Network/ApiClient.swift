@@ -83,7 +83,9 @@ struct ApiClient: Sendable {
       let nowMs = await line.run { $0.core.serverClock.nowMs }
       throw .refused(response, failure: failure, nowMs: nowMs)
     }
-    if response.body.isEmpty { return (response, .null) }
+    // Without the server's id, not even an empty one says that the call arrived.
+    let isFromServer = response.headers["x-request-id"] != nil
+    if response.body.isEmpty, isFromServer { return (response, .null) }
     guard let json = Json(response.body) else { throw .unreadable(response, failure: failure) }
     return (response, json)
   }

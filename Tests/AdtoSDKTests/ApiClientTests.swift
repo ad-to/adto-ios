@@ -127,6 +127,21 @@ final class ApiClientTests: XCTestCase {
     await h.settle()
     let answer = try await call.value()
     XCTAssertEqual(answer, .null)
+
+    // From something in between, which says nothing about the call.
+    h.server.tellsTime = false
+    let lost = json(h, Self.link)
+    await h.settle()
+    do {
+      _ = try await lost.value()
+      XCTFail("taken as an answer of AdTo")
+    } catch {
+      XCTAssertEqual(error as? AdtoError, .network("Failed to create link: the answer is not from AdTo"))
+    }
+  }
+
+  func testTheKindOfAnErrorInALog() {
+    XCTAssertEqual("\(AdtoError.network("No answer").type)", "network")
   }
 
   // MARK: - Consent

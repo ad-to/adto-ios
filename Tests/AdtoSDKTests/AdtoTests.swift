@@ -80,6 +80,9 @@ final class AdtoTests: XCTestCase {
     for url in [
       "http://api.adto.app", " HTTP://x.example.com/a", "http://localhost.example.com", "http://127.0.0.1@example.com",
       "http://192.168.1.2",
+      // Not an address at all, or not of the web.
+      "api.example.com", "localhost:8787", "//api.example.com", "http:/api.example.com", "http:api.example.com",
+      "htp://api.example.com", "ftp://localhost",
     ] {
       let h = Harness()
       config.baseUrl = url
@@ -98,7 +101,7 @@ final class AdtoTests: XCTestCase {
     }
     for url in [
       "http://localhost:8787", "http://LOCALHOST", "http://127.0.0.1:8787/", "http://[::1]:8787",
-      "https://x.example.com", nil,
+      "https://x.example.com", "HTTPS://x.example.com", nil,
     ] {
       let h = Harness()
       config.baseUrl = url

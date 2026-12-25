@@ -54,6 +54,9 @@ final class Core {
   /// The settings come first, so that what the account chose holds from the
   /// first report on. A no while this waits stops it, and a yes after that no
   /// starts it again by itself. `next` runs in any case.
+  ///
+  /// Meanwhile `isEnabled` is already true, and links, events and `foreground`
+  /// already come in. A slot starts to report at `collectionOn`, not before.
   private func collectWithSettings(_ cause: CollectionCause, then next: @escaping @Sendable (Core) -> Void = { _ in }) {
     let generation = generation
     serverSettings.refresh { core in

@@ -88,9 +88,9 @@ extension AdtoConfig {
   /// Whether the key and the ids would go through the network for all to read. A
   /// server on the developer's own computer needs no TLS.
   var isUnprotected: Bool {
-    let url = effectiveBaseUrl
-    guard url.lowercased().hasPrefix("http://") else { return false }
-    return !["localhost", "127.0.0.1", "::1"].contains(UrlParts(url)?.host)
+    let url = effectiveBaseUrl.lowercased()
+    if url.hasPrefix("https://") { return false }
+    return !url.hasPrefix("http://") || !["localhost", "127.0.0.1", "::1"].contains(UrlParts(url)?.host)
   }
 
   /// Nil: the host of the API.

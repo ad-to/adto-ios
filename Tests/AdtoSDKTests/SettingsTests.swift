@@ -361,12 +361,19 @@ final class SettingsTests: XCTestCase {
     let answers = h.server.holdAnswers(to: Self.path)
     await h.start()
     await h.sceneActive()
+    let asked = h.call { [line = h.line] _ in
+      let job = await line.run { $0.core.serverSettings.accountUsername() }
+      return await job()
+    }
+    await h.settle()
     try await h.adto.setEnabled(false)
     h.disk.forgetOperations()
     answers.release()
     await h.settle()
     XCTAssertEqual(h.server.lines.count, 1)
     XCTAssertEqual(h.disk.operations, [])
+    let early = try await asked.value()
+    XCTAssertNil(early, "asked before the no")
     let name = await username(h)
     XCTAssertNil(name)
   }

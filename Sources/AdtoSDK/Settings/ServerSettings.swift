@@ -95,8 +95,9 @@ final class ServerSettings {
   }
 
   private func ended(_ settings: SdkSettings?, generation: Int) {
-    // Nothing is kept from an answer that came after a no.
-    if let settings, core.canSend(generation) { store.save(settings, nowMs: core.seams.clock.wallMs()) }
+    // An answer that came after a no is for nobody.
+    let settings = core.canSend(generation) ? settings : nil
+    if let settings { store.save(settings, nowMs: core.seams.clock.wallMs()) }
     for answer in waiting.removeValue(forKey: generation) ?? [] { answer.give(settings) }
   }
 
