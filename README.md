@@ -23,6 +23,13 @@ For Flutter and React Native there are finished SDKs:
 - Links that open the app. `linkClicks`, `getInitialLink` and `handleUrl` give the app its AdTo
   links, in order and each one once, also with collection off. A link that comes before the app
   listens waits for up to a minute. What the server knows about a link is not there yet.
+  - An app with a scene delegate passes on `receive(connectionOptions)`. Then `getInitialLink`
+    answers at once when there is no link. Without it, as in SwiftUI, that takes up to 1.5 seconds
+    after the first screen, or 2.5 when the SDK still waits for the account's settings.
+  - Otherwise `getInitialLink` does not answer in a process that never shows a screen, and neither
+    does `handleUrl`. A caller that is cancelled gets nil.
+  - An account with its own link domain lists it in `linkDomains`. Otherwise its links can be dropped
+    until the SDK knows the account's settings.
 - The choice about collection. `setEnabled` saves it, and it counts at the next launch before
   anything else happens. After `setEnabled(false)` no report leaves the phone, and what was waiting
   is deleted.

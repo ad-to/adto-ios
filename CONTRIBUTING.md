@@ -75,9 +75,10 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
 - **A choice that can't be read is not "nothing saved".** Collection is off then, and no file
   changes, until the file can be read or the app gives an answer.
 - **The app gets every AdTo link, whatever the user said.** Only the reports need consent. A link
-  has its number and its time from the moment it arrives. No link waits for a report, and none
-  waits longer than four seconds for the server. An address that is no AdTo link is dropped, with a
-  debug line that does not name it.
+  has its number and its time from the moment it arrives. No link waits for a report. After
+  the first screen or a yes it can wait 2.5 seconds for the settings, and then four seconds for the
+  server's answer about it. An address that is no AdTo link is dropped, with a debug line that does
+  not name it.
 - **A saved event stays as it is.** Its line in the file never changes, because another version of
   the SDK can have put keys into it that this one doesn't know.
 - **`identify` saves the customer, then the event, then the values.** The saved values stop a repeat,
