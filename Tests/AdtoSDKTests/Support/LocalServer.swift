@@ -21,6 +21,8 @@ final class LocalServer: Sendable {
     case silence
     /// Answers with the other one after `release`.
     indirect case later(Hold, Reply)
+    /// Starts an answer, and sends the last bytes after `release`.
+    case begun(Hold, start: String, rest: String)
     /// Starts an answer and then sends one more byte again and again, so there
     /// is never a long pause and never an end.
     case drip
@@ -107,6 +109,12 @@ final class LocalServer: Sendable {
       Task {
         await hold.wait()
         answer(connection, reply)
+      }
+    case .begun(let hold, let start, let rest):
+      connection.send(content: Data(start.utf8), completion: .idempotent)
+      Task {
+        await hold.wait()
+        answer(connection, .bytes(rest))
       }
     case .drip:
       waitForTheEnd(connection)

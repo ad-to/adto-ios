@@ -271,6 +271,25 @@ final class UrlSessionTransportTests: XCTestCase {
     try await until { server.closed == 1 }
   }
 
+  /// Then the server has it, body or not.
+  func testANoLeavesARequestAloneWhoseAnswerHasBegun() async throws {
+    let rest = Hold()
+    // Without a type the system waits for more before it passes the start on.
+    let start = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 7\r\nConnection: close\r\n\r\ncou"
+    let server = try await LocalServer { _, _ in .begun(rest, start: start, rest: "nted") }
+    let permit = SendPermit()
+    let sent = Task { [request = request("\(server.url)/a")] in
+      try await UrlSessionTransport().send(request, permit: permit)
+    }
+    try await until { rest.waiting == 1 }
+    // The start of the answer needs a moment to get here.
+    try await Task.sleep(nanoseconds: 200_000_000)
+    permit.revoke()
+    rest.release()
+    let response = try await limited { try await sent.value }
+    XCTAssertEqual(response?.body, Data("counted".utf8))
+  }
+
   func testANoAfterTheEndChangesNothing() async throws {
     let server = try await LocalServer { _, _ in .http("200 OK") }
     let permit = SendPermit()

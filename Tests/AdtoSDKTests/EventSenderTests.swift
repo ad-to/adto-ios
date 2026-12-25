@@ -226,6 +226,33 @@ final class EventSenderTests: XCTestCase {
     }
   }
 
+  /// The batch had left before the no. What the server says about the install then
+  /// is no reason to register, not even after a new yes.
+  func testTheInstallHearsNothingFromAnAnswerAfterANo() async throws {
+    let log = SlotLog()
+    for id in [nil, "i"] as [String?] {
+      for saysYes in [false, true] {
+        let h = Harness(
+          wiring: Wiring { core in Slots(install: Install(log, core), telemetry: StandInTelemetry(core)) })
+        await h.open()
+        await h.core { $0.state.setInstallID(id) }
+        h.server.reply(to: Self.events, .json(#"{"action":"reregister"}"#))
+        let answer = h.server.holdAnswers(to: Self.events)
+        h.adto.trackEvent("a")
+        _ = h.call { await $0.flush() }
+        await h.settle()
+        XCTAssertEqual(h.server.requests(to: Self.events).count, 1)
+        try await h.adto.setEnabled(false)
+        if saysYes { try await h.adto.setEnabled(true) }
+        await h.settle()
+        log.empty()
+        answer.release()
+        await h.settle()
+        XCTAssertEqual(log.entries, [], "\(id ?? "-"), then yes: \(saysYes)")
+      }
+    }
+  }
+
   /// No screen, so the install part has not started. The events of an install that
   /// is registered go out all the same.
   func testTheInstallHearsNothingFromAStartInTheBackground() async {
