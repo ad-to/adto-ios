@@ -56,6 +56,8 @@ final class EventQueue {
   }
 
   var count: Int { events.count }
+  /// Whether the last event given to `add` is kept: not while the file can't be read.
+  var isKeeping: Bool { loading == .done }
 
   // MARK: - Keeping
 

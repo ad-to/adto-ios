@@ -178,7 +178,7 @@ final class Core {
   }
 
   /// - Returns: false when events from before are still on the disk. Then the choice
-  ///   stays unknown, and the next return to the app does this yes again.
+  ///   stays unknown, and the first screen or the next return does this yes again.
   private func turnOn() -> Bool {
     if state.isUnreadable {
       // The choice may have been a no, so nothing from before this yes is sent.
@@ -214,8 +214,8 @@ final class Core {
     return isCleared ? nil : .configuration("Opt-out saved but could not clear queued events")
   }
 
-  /// - Returns: why collection may start now: the choice can be read, or a yes that
-  ///   failed before went through. Nil when nothing changed.
+  /// - Returns: what changed: the choice can be read, also when it is a no, or a yes
+  ///   that failed before went through. Nil when nothing did.
   @discardableResult
   private func readChoiceAgain() -> CollectionCause? {
     if state.isUnreadable, state.isAnswered { return turnOn() ? .yes : nil }

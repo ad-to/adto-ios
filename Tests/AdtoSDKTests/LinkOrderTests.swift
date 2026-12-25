@@ -410,7 +410,7 @@ private final class StuckReports: LinkReports, Sendable {
   private let reported = Locked([LinkName]())
   var names: [LinkName] { reported.withLock { $0 } }
   var wiring: Wiring {
-    Wiring { [self] in Slots(links: LinkPipeline($0, reports: self), telemetry: NoTelemetry($0)) }
+    Wiring { [self] in Slots(links: LinkPipeline($0, reports: self), telemetry: Telemetry($0)) }
   }
 
   func report(_ link: NamedLink, generation: Int) { reported.withLock { $0.append(link.name) } }

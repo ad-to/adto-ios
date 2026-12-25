@@ -115,7 +115,7 @@ final class StartTests: XCTestCase {
     Wiring { core in
       Slots(
         install: SlowInstall(hold), links: LinkPipeline(core, reports: StandInLinkReports(core)),
-        telemetry: StandInTelemetry(core))
+        telemetry: Telemetry(core))
     }
   }
 
@@ -127,6 +127,23 @@ final class StartTests: XCTestCase {
     XCTAssertEqual(log.entries, [])
     XCTAssertEqual(h.server.lines, [])
     XCTAssertEqual(h.disk[.sdkState], #"{"enabled":true}"#)
+    await h.sceneActive()
+    XCTAssertEqual(log.entries, ["on screen", "linksReady"], "one start, not two")
+  }
+
+  func testAYesThatFailedStartsOnceAtTheScreen() async {
+    h = Harness(wiring: log.wiring)
+    h.disk[.sdkState] = #"{"enabled":false}"#
+    h.disk.failReads(of: .sdkState)
+    h.disk.failDeletes(of: .eventQueue)
+    await h.start()
+    let error = await h.core { core -> AdtoError? in
+      if case .failure(let error) = core.setEnabled(true) { return error }
+      return nil
+    }
+    XCTAssertEqual(error?.message, "Could not clear queued events")
+    h.disk.failReads(of: .sdkState, false)
+    h.disk.failDeletes(of: .eventQueue, false)
     await h.sceneActive()
     XCTAssertEqual(log.entries, ["on screen", "linksReady"], "one start, not two")
   }
@@ -249,7 +266,7 @@ final class StartTests: XCTestCase {
     let claims = CountingClaims()
     h = Harness(
       wiring: Wiring { core in
-        Slots(install: StandInInstall(core), claims: claims.slot(), telemetry: StandInTelemetry(core))
+        Slots(install: StandInInstall(core), claims: claims.slot(), telemetry: Telemetry(core))
       })
     let answer = h.server.holdAnswers(to: "/api/v1/app-installs")
     await h.open()

@@ -7,55 +7,34 @@ import XCTest
 /// against this one.
 final class BehaviourCasesTests: XCTestCase {
   /// A part of the SDK that is not built yet.
-  private enum Part { case install, links, events }
+  private enum Part { case install, links }
 
   /// The cases that can't pass yet, and what is missing. They run all the same:
   /// one that passes has to leave this list, and one that fails without being
   /// here is a mistake in the SDK.
   private static let waiting: [String: [Part]] = [
-    "background-first-start": [.install, .events],
-    "background-start-installed": [.install, .events],
-    "background-start-then-closed": [.install, .events],
-    "clock-learned": [.events],
-    "clock-refused-batch": [.events],
+    "background-first-start": [.install],
+    "background-start-installed": [.install],
+    "background-start-then-closed": [.install],
     "clock-refused-link": [.links],
-    "clock-small-gap": [.events],
-    "consent-config-off-then-yes": [.install, .links, .events],
+    "consent-config-off-then-yes": [.install, .links],
     "consent-no-choice": [.install],
-    "consent-no-clears-and-lasts": [.events],
     "consent-no-during-backoff": [.install],
     "consent-no-during-registration": [.install],
-    "consent-no-not-saved": [.events],
-    "consent-no-then-yes": [.links, .events],
-    "consent-no-while-batch-waits": [.install, .events],
-    "consent-unreadable-logout": [.events],
-    "consent-unreadable-yes": [.install, .events],
-    "early-calls-same-turn": [.install, .events],
-    "early-events": [.install, .events],
+    "consent-no-then-yes": [.links],
+    "consent-no-while-batch-waits": [.install],
+    "early-calls-same-turn": [.install],
+    "early-events": [.install],
     "early-initial-link": [.install, .links],
     "early-link": [.install, .links],
     "early-slow-settings": [.install],
-    "event-503-kept-400-dropped": [.events],
-    "event-amount-not-a-number": [.events],
-    "event-during-a-batch": [.events],
-    "event-names-the-last-open": [.links, .events],
-    "event-no-and-yes-during-a-batch": [.events],
-    "event-resend": [.events],
-    "event-seven-days": [.events],
-    "event-twenty-at-once": [.events],
-    "event-waits-for-the-install": [.install, .events],
-    "identify-before-consent": [.events],
-    "identify-gender": [.events],
-    "identify-logout": [.events],
-    "identify-logout-not-awaited": [.events],
-    "identify-repeat": [.events],
-    "identify-unknown-method": [.events],
+    "event-names-the-last-open": [.links],
+    "event-waits-for-the-install": [.install],
     "install-13-days-tried-again": [.install],
     "install-400-next-launch": [.install],
     "install-app-closed": [.install],
     "install-given-up-after-14-days": [.install],
-    "install-lost-across-a-no": [.install, .events],
-    "install-lost-by-server": [.install, .events],
+    "install-lost-by-server": [.install],
     "install-offline-foreground": [.install],
     "install-offline-retry": [.install],
     "install-once": [.install],
@@ -77,14 +56,10 @@ final class BehaviourCasesTests: XCTestCase {
   ]
 
   /// Cases of the list above that pass with the small stand-ins of `StandIns`:
-  /// all that they need from consent, the state, the queue and the start is there.
+  /// all that they need from consent, the state, the events and the start is there.
   private static let passWithStandIns: Set<String> = [
-    "clock-learned", "clock-refused-batch", "clock-small-gap", "consent-no-clears-and-lasts", "consent-no-not-saved",
-    "consent-no-while-batch-waits", "consent-unreadable-logout", "early-calls-same-turn", "early-slow-settings",
-    "event-503-kept-400-dropped", "event-during-a-batch", "event-no-and-yes-during-a-batch", "event-resend",
-    "event-seven-days", "event-twenty-at-once", "event-waits-for-the-install", "identify-logout",
-    "identify-logout-not-awaited", "install-lost-across-a-no",
-    "clock-refused-link", "consent-no-then-yes", "early-initial-link", "early-link",
+    "clock-refused-link", "consent-no-then-yes", "consent-no-while-batch-waits", "early-calls-same-turn",
+    "early-initial-link", "early-link", "early-slow-settings", "event-waits-for-the-install",
     "link-delivered-in-order", "link-expires-after-60-seconds", "link-inside-the-app", "link-launch-delivered-twice",
     "link-newest-waits", "link-parked-before-consent", "link-read-by-the-app", "link-same-url-again",
     "link-slow-details", "link-waits-for-first-listener",

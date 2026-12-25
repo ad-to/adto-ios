@@ -35,7 +35,8 @@ protocol InstallSlot: AnyObject {
   /// phone, not for the one a backup came from.
   func registeredBefore() -> Job<Bool>
 
-  /// Tries again now if a try is due, or in any case with `force`.
+  /// Tries again now if a try is due, or in any case with `force`. Does nothing
+  /// while a try runs.
   func retry(force: Bool)
   /// The server no longer knows the install with this id, which a batch of events
   /// named. The answer can come late: do nothing when the install no longer has it.
@@ -199,23 +200,6 @@ final class NoLinkApi: LinkApiSlot {
   func resolveLink(username: String, slug: String, _ reply: Reply<AdtoLinkResolution>) {
     reply.give(.failure(notYet))
   }
-}
-
-/// Queues nothing. Another AdTo SDK that the app used before can have left events
-/// on the phone, and those are sent.
-final class NoTelemetry: TelemetrySlot {
-  private unowned let core: Core
-  init(_ core: Core) { self.core = core }
-
-  func identify(_ user: AdtoUser) {}
-  func logout(_ done: Answer<Void>) { core.flush(done) }
-  func trackEvent(_ name: String, data: [String: AdtoValue]) {}
-  func trackConversion(_ conversion: AdtoConversion) {}
-  func trackScreenView(_ name: String, params: [String: AdtoValue]) {}
-  func sendBatch(_ events: [JsonObject], generation: Int) -> Job<BatchOutcome> {
-    core.sendEvents(events, generation: generation)
-  }
-  func collectionOff() {}
 }
 
 final class NoInsight: InsightSlot {

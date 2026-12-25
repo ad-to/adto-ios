@@ -4,12 +4,12 @@ import Foundation
 
 /// Small parts behind the slots, for the tests of what `Core` gives them:
 /// consent, the state, the queue and the starts. They do the least that shows a
-/// broken rule on the wire.
+/// broken rule on the wire. Customers and events are the real part.
 extension Wiring {
   static let standIns = Wiring { core in
     Slots(
       install: StandInInstall(core), links: LinkPipeline(core, reports: StandInLinkReports(core)),
-      telemetry: StandInTelemetry(core))
+      telemetry: Telemetry(core))
   }
 }
 
@@ -87,31 +87,5 @@ final class StandInLinkReports: LinkReports {
         timeoutMs: timeoutMs, isSigned: false)
       return try? await ApiClient(line).model(call, failure: "Failed", AdtoLinkResolution.init)
     }
-  }
-}
-
-/// Queues what the app reports.
-final class StandInTelemetry: TelemetrySlot {
-  private unowned let core: Core
-  init(_ core: Core) { self.core = core }
-
-  func identify(_ user: AdtoUser) {
-    let isRepeat = !core.isEnabled && core.state.customerID == user.customerId
-    core.state.setCustomer(user.customerId, identifyKey: core.isEnabled ? user.customerId : nil)
-    core.record(
-      ["type": .string("identify"), "customer_id": .string(user.customerId), "name": Json(user.name)],
-      unlessRepeated: isRepeat)
-  }
-  func logout(_ done: Answer<Void>) { core.flush(done) }
-  func trackEvent(_ name: String, data: [String: AdtoValue]) { record("custom", name) }
-  func trackConversion(_ conversion: AdtoConversion) { record("conversion", "purchase") }
-  func trackScreenView(_ name: String, params: [String: AdtoValue]) { record("screen_view", name) }
-  func sendBatch(_ events: [JsonObject], generation: Int) -> Job<BatchOutcome> {
-    core.sendEvents(events, generation: generation)
-  }
-  func collectionOff() {}
-
-  private func record(_ type: String, _ name: String) {
-    core.record(["type": .string(type), "event_name": .string(name)])
   }
 }
