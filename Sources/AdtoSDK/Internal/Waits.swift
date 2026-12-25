@@ -38,6 +38,8 @@ extension AdtoLine {
         line.core.start { _ in
           await withTaskGroup(of: Void.self) { group in
             group.addTask {
+              // A no can come before the read has begun, and the cancelling after that.
+              guard !isOver.isGiven else { return }
               answer.give(await read())
               isOver.give(())
             }
