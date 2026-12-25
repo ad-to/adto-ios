@@ -384,6 +384,9 @@ final class Core {
 
   // MARK: - The install
 
+  /// The server's id of this install, for the reports that name it.
+  var installID: String? { state.installID ?? slots.install.installID }
+
   /// The server's last answer about this install in this process.
   private(set) var lastInstall: AdtoInstall?
   private var readyInstallListeners: [Listeners<AdtoInstall>.ID] = []

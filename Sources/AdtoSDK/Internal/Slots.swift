@@ -25,8 +25,8 @@ protocol InstallSlot: AnyObject {
   /// The app came back to the screen, while collection is on.
   func foreground()
 
-  /// `SdkStateStore.installID`. Nil until the server has answered, now or in an
-  /// earlier launch.
+  /// What this part knows of the server's id, for when `SdkStateStore.installID`
+  /// has none. Nil until the server has answered, now or in an earlier launch.
   var installID: String? { get }
   /// This process registered the install, so late answers are on their way here.
   var registeredThisProcess: Bool { get }

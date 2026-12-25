@@ -94,6 +94,23 @@ final class EventSenderTests: XCTestCase {
     XCTAssertEqual(body(h)?["install_id"], .string("install-new"))
   }
 
+  /// The state file can miss the id: it could not be written, or an older SDK kept
+  /// it elsewhere.
+  func testTheInstallPartKnowsAnIdThatTheStateDoesNot() async {
+    let log = SlotLog()
+    for (saved, sent) in [(nil as String?, "known"), ("saved", "saved")] {
+      let h = Harness(
+        wiring: Wiring { core in Slots(install: Install(log, core, id: "known"), telemetry: StandInTelemetry(core)) })
+      await h.open()
+      await h.core { $0.state.setInstallID(saved) }
+      h.adto.trackEvent("a")
+      _ = h.call { await $0.flush() }
+      await h.settle()
+      XCTAssertEqual(body(h)?["install_id"], .string(sent))
+      XCTAssertFalse(log.entries.contains("retry true"), "there is nothing to register")
+    }
+  }
+
   /// The first events of a first launch carry the id of the install that is just
   /// being registered.
   func testTheFirstEventsWaitForTheInstall() async {
@@ -205,11 +222,11 @@ final class EventSenderTests: XCTestCase {
   private final class Install: InstallSlot {
     let log: SlotLog
     let core: Core
-    init(_ log: SlotLog, _ core: Core) { (self.log, self.core) = (log, core) }
+    let installID: String?
+    init(_ log: SlotLog, _ core: Core, id: String? = nil) { (self.log, self.core, installID) = (log, core, id) }
     func collectionOn(_ cause: CollectionCause) {}
     func collectionOff() {}
     func foreground() {}
-    var installID: String? { core.state.installID }
     var registeredThisProcess: Bool { false }
     func registeredBefore() -> Job<Bool> { { true } }
     func retry(force: Bool) { log.add("retry \(force)") }

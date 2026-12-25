@@ -19,7 +19,7 @@ extension Core {
         body: { core in
           [
             "device_id": Json(deviceID),
-            "install_id": Json(core.state.installID),
+            "install_id": Json(core.installID),
             "events": .array(events.map { .object(core.serverClock.eventToSend($0)) }),
           ]
         },
@@ -43,7 +43,7 @@ extension Core {
       seams.log.debug("The server refused \(refused.count) events of a batch")
     }
     guard isCollecting else { return .accepted }
-    if state.installID == nil {
+    if installID == nil {
       // The connection works, so a failed install can be tried again.
       slots.install.retry(force: true)
     } else if answer?["action"]?.string == "reregister" {
