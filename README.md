@@ -7,14 +7,14 @@
 The native iOS SDK for [AdTo](https://adto.app): deep links and install attribution for apps
 written in Swift.
 
-**Not ready to use.** The API is there and an app compiles with it, but some of what is behind it
-is missing, and there is no release.
+**Not released yet.** The SDK has all its parts, but it has not been tried on a real iPhone or
+against the live server.
 
 For Flutter and React Native there are finished SDKs:
 [flutter_adto](https://github.com/ad-to/flutter_adto) and
 [react-native-adto](https://github.com/ad-to/react-native-adto).
 
-## What works now
+## What it does
 
 - The Swift package `AdtoSDK` for iOS 15 and later, in Swift 6 language mode, without dependencies.
   It needs Xcode 26 or later. So far it has only been run on simulators, not on iOS 15 to 25.
@@ -35,8 +35,8 @@ For Flutter and React Native there are finished SDKs:
     until the SDK knows the account's settings.
 - Links that the app makes or reads: `createLink`, `createReferralLink` and `resolveLink`. They work
   before the first screen and with collection off. A key in an app can only make links when the
-  account allows it. A new link belongs to the app that makes it, unless `appId` names another
-  one. With all its data it can have up to 1 MB.
+  account allows it. A new link belongs to the app that makes it when AdTo knows its bundle ID,
+  unless `appId` names another one. With all its data it can have up to 1 MB.
 - The choice about collection. `setEnabled` saves it, and it counts at the next launch before
   anything else happens. After `setEnabled(false)` no report leaves the phone, and what was waiting
   is deleted.

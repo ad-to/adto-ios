@@ -97,7 +97,8 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
 - **Data of a link is never cut.** `createLink` fails when the request is over 1 MB, or when the
   data is nested deeper than 32 levels. Only a number that JSON does not have is left out.
 - **A new link names this app** (`package_name` and `platform`), because an account can have several.
-  The app itself asks for the link, so this needs no consent and is read after a no too.
+  The app itself asks for the link, so this needs no consent and is read after a no too. A bundle ID
+  that the server would refuse is left out, so that the link is still made.
 - **A saved event stays as it is.** Its line in the file never changes, because another version of
   the SDK can have put keys into it that this one doesn't know.
 - **One install has one attempt id.** It is saved before the first request and stays the same in
@@ -107,7 +108,8 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   never for one that the server lost. What is no AdTo link with a tap or a name is thrown away at
   once. It is cleared only when the server used the link and nothing was copied since the read began.
 - **The install waits for no signal without a limit.** What comes later is claimed, for the install
-  that counts at that moment. Only an answer with the server's id says that the server has it.
+  that the record of the registration names at that moment, never for an id that only
+  `getAttributionData` was told. Only an answer with the server's id says that the server has it.
 - **`identify` saves the customer, then the event, then the values.** The saved values stop a repeat,
   so they come last: a process that ends in between must not lose the customer or the event. Their
   text is the same in all AdTo SDKs.
