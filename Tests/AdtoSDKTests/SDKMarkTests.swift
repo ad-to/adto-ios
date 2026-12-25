@@ -65,6 +65,9 @@ final class SDKMarkTests: XCTestCase {
     XCTAssertTrue(isNothing)
     let diagnostics = await h.adto.diagnostics()
     XCTAssertEqual(diagnostics, AdtoDiagnostics(startErrors: [problem], warnings: []))
+    XCTAssertEqual(
+      h.log.warnings,
+      [problem, "AdTo did not start, so its calls do nothing. startErrors in diagnostics() says why."])
     XCTAssertEqual(listener.slugs, [])
     XCTAssertEqual(heard.withLock { $0.count }, 0)
     XCTAssertEqual(h.disk.operations, [], "no file is touched")

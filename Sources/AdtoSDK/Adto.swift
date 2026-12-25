@@ -13,6 +13,8 @@ public final class Adto: Sendable {
   private struct State {
     var isStarted = false
     var hasWarned = false
+    /// The app called `initialize`, and the SDK did not start.
+    var wasRefused = false
   }
 
   private let line: AdtoLine
@@ -65,6 +67,7 @@ public final class Adto: Sendable {
       starts?.observe(line)
       return
     }
+    state.withLock { $0.wasRefused = true }
     line.seams.log.warn(problem)
     line.post { $0.core.note(startError: problem) }
   }
@@ -80,11 +83,14 @@ public final class Adto: Sendable {
   /// For calls that return nothing: before the start they are dropped, with one
   /// warning for all of them.
   private func post(_ command: @escaping AdtoLine.Command) {
-    let warn = state.withLock { state in
-      defer { state.hasWarned = state.hasWarned || !state.isStarted }
-      return !state.isStarted && !state.hasWarned
+    let warning: String? = state.withLock { state in
+      guard !state.isStarted, !state.hasWarned else { return nil }
+      state.hasWarned = true
+      return state.wasRefused
+        ? "AdTo did not start, so its calls do nothing. startErrors in diagnostics() says why."
+        : "Call Adto.shared.initialize first. Until then the other calls do nothing."
     }
-    if warn { line.seams.log.warn("Call Adto.shared.initialize first. Until then the other calls do nothing.") }
+    if let warning { line.seams.log.warn(warning) }
     if isStarted { line.post(command) }
   }
 
