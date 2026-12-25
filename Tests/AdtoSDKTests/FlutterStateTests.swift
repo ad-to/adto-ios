@@ -15,12 +15,12 @@ final class FlutterStateTests: XCTestCase {
   }
 
   /// The SDK on a copy of the folder, a minute after the files were written.
-  private func open(_ name: String) async throws -> Harness {
+  private func open(_ name: String, wiring: Wiring = .standIns) async throws -> Harness {
     try? FileManager.default.removeItem(at: parent)
     try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
     let written = Repository.root.appendingPathComponent("Tests/FlutterState/\(name)")
     try FileManager.default.copyItem(at: written, to: folder)
-    let h = Harness(wiring: .standIns, files: StateDirectory(parent: parent, excludeFromBackup: { _ in true }))
+    let h = Harness(wiring: wiring, files: StateDirectory(parent: parent, excludeFromBackup: { _ in true }))
     let install = try XCTUnwrap(Json(try Data(contentsOf: file(.install)))?.object)
     // This file has the phone's own time, two hours ahead of UTC.
     let zone = try XCTUnwrap(TimeZone(secondsFromGMT: 7_200))
@@ -78,6 +78,63 @@ final class FlutterStateTests: XCTestCase {
       XCTAssertEqual(state["enabled"], .bool(false))
       XCTAssertEqual(state["install_id"], .string("00000002-0000-4000-8000-000000000000"))
     }
+  }
+
+  // MARK: - The install
+
+  func testARegisteredInstallIsNotRegisteredAgain() async throws {
+    let h = try await open("registered", wiring: .installAndStandIns)
+    let before = try json(.install)
+    await h.sceneActive()
+    await h.advance(120_000)
+    XCTAssertEqual(h.server.installs.count, 0)
+    XCTAssertEqual(try json(.install), before)
+  }
+
+  /// Older versions kept the id in the file of the install only.
+  func testAnIdThatOnlyTheFileOfTheInstallHasIsTakenOver() async throws {
+    let h = try await open("registered", wiring: .installAndStandIns)
+    var state = try json(.sdkState)
+    let id = try XCTUnwrap(state["install_id"])
+    state["install_id"] = nil
+    try Json.object(state).data.write(to: file(.sdkState))
+    try Data().write(to: file(.eventQueue))
+    await h.relaunch()
+    await h.open()
+    XCTAssertEqual(try json(.sdkState)["install_id"], id)
+    h.adto.trackEvent("later")
+    _ = h.call { await $0.flush() }
+    await h.settle()
+    XCTAssertEqual(h.server.installs.count, 0)
+    XCTAssertEqual(h.server.requests(to: "/api/v1/events").last?.body?.object?["install_id"], id)
+  }
+
+  func testAYesAfterASavedNoDoesNotRegisterAgain() async throws {
+    let h = try await open("saved-no", wiring: .installAndStandIns)
+    await h.sceneActive()
+    XCTAssertEqual(h.server.lines, [])
+    try await h.adto.setEnabled(true)
+    await h.advance(120_000)
+    XCTAssertEqual(h.server.installs.count, 0)
+  }
+
+  func testAnInstallThatIsStillOpenGoesOnWithItsId() async throws {
+    let h = try await open("waiting-install", wiring: .installAndStandIns)
+    let before = try json(.install)
+    await h.sceneActive()
+    guard h.server.installs.count == 1 else { return XCTFail("\(h.server.installs.count) requests") }
+    let body = h.server.installs[0]
+    XCTAssertEqual(body["install_attempt_id"], before["install_attempt_id"])
+    XCTAssertEqual(body["attempt"], .int(3))
+    XCTAssertEqual(body["previous_error"], .string("http_503:down"))
+    let after = try json(.install)
+    XCTAssertEqual(after["status"], .string("tracked"))
+    XCTAssertEqual(after["install_id"], .string("00000002-0000-4000-8000-000000000000"))
+    // The Flutter SDK finds each of its keys, but for the reason that is gone.
+    for (key, value) in before.pairs where key != "last_error" {
+      XCTAssertEqual(after[key]?.string == nil, value.string == nil, key)
+    }
+    XCTAssertNil(after["last_error"])
   }
 
   /// The Flutter SDK reads the file that this one writes: the same keys, the same
