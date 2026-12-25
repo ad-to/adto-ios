@@ -114,7 +114,7 @@ final class EventSenderTests: XCTestCase {
   /// The first events of a first launch carry the id of the install that is just
   /// being registered.
   func testTheFirstEventsWaitForTheInstall() async {
-    let h = Harness(wiring: .standIns)
+    let h = Harness()
     let answer = h.server.holdAnswers(to: "/api/v1/app-installs")
     await h.start()
     h.adto.trackEvent("early")
@@ -359,7 +359,8 @@ final class EventSenderTests: XCTestCase {
   func testANoStopsABatchThatWaits() async throws {
     for place in ["install", "device id", "start", "connection"] {
       for saysYes in [false, true] {
-        let h = Harness(wiring: .standIns)
+        // The real install part, but where it would read the device id before the batch.
+        let h = Harness(wiring: place == "device id" ? .standIns : .complete)
         await h.start()
         h.adto.trackEvent("before")
         await h.settle()

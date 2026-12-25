@@ -118,7 +118,8 @@ final class CustomerOrderTests: XCTestCase {
     for ending in Ending.allCases {
       for place in ["install", "device id", "connection", "answer"] {
         for saysYes in [false, true] {
-          let h = Harness(wiring: .standIns)
+          // The real install part, but where it would read the device id before the batch.
+          let h = Harness(wiring: place == "device id" ? .standIns : .complete)
           if place == "install" { _ = h.server.holdAnswers(to: "/api/v1/app-installs") }
           await h.open()
           if place == "device id" { _ = h.device.hold(.deviceID) }
@@ -147,7 +148,8 @@ final class CustomerOrderTests: XCTestCase {
   func testOnlyWhatIsNewArrivesAfterANoAndAYes() async throws {
     for place in ["install", "device id", "start", "connection", "answer"] {
       for answers in [[false, true], [false, true, true], [false, true, false, true]] {
-        let h = Harness(wiring: .standIns)
+        // The real install part, but where it would read the device id before the batch.
+        let h = Harness(wiring: place == "device id" ? .standIns : .complete)
         var holds: [Hold] = []
         if place == "install" { holds.append(h.server.holdAnswers(to: "/api/v1/app-installs")) }
         await h.start()

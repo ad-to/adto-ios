@@ -7,39 +7,18 @@ import XCTest
 /// against this one.
 final class BehaviourCasesTests: XCTestCase {
   /// A part of the SDK that is not built yet.
-  private enum Part { case install, links }
+  private enum Part { case links }
 
   /// The cases that can't pass yet, and what is missing. They run all the same:
   /// one that passes has to leave this list, and one that fails without being
   /// here is a mistake in the SDK.
   private static let waiting: [String: [Part]] = [
-    "background-first-start": [.install],
-    "background-start-installed": [.install],
-    "background-start-then-closed": [.install],
     "clock-refused-link": [.links],
-    "consent-config-off-then-yes": [.install, .links],
-    "consent-no-choice": [.install],
-    "consent-no-during-backoff": [.install],
-    "consent-no-during-registration": [.install],
+    "consent-config-off-then-yes": [.links],
     "consent-no-then-yes": [.links],
-    "consent-no-while-batch-waits": [.install],
-    "early-calls-same-turn": [.install],
-    "early-events": [.install],
-    "early-initial-link": [.install, .links],
-    "early-link": [.install, .links],
-    "early-slow-settings": [.install],
+    "early-initial-link": [.links],
+    "early-link": [.links],
     "event-names-the-last-open": [.links],
-    "event-waits-for-the-install": [.install],
-    "install-13-days-tried-again": [.install],
-    "install-400-next-launch": [.install],
-    "install-app-closed": [.install],
-    "install-given-up-after-14-days": [.install],
-    "install-lost-by-server": [.install],
-    "install-offline-foreground": [.install],
-    "install-offline-retry": [.install],
-    "install-once": [.install],
-    "install-refused-keeps-waiting": [.install],
-    "install-retry-after": [.install],
     "link-delivered-in-order": [.links],
     "link-expires-after-60-seconds": [.links],
     "link-inside-the-app": [.links],
@@ -50,16 +29,13 @@ final class BehaviourCasesTests: XCTestCase {
     "link-same-url-again": [.links],
     "link-slow-details": [.links],
     "link-waits-for-first-listener": [.links],
-    "ping-not-taken": [.install],
-    "ping-once-a-day": [.install],
-    "ping-server-day": [.install],
   ]
 
-  /// Cases of the list above that pass with the small stand-ins of `StandIns`:
-  /// all that they need from consent, the state, the events and the start is there.
+  /// Cases of the list above that pass with the stand-in for the reports of links:
+  /// all that they need from the rest is there.
   private static let passWithStandIns: Set<String> = [
-    "clock-refused-link", "consent-no-then-yes", "consent-no-while-batch-waits", "early-calls-same-turn",
-    "early-initial-link", "early-link", "early-slow-settings", "event-waits-for-the-install",
+    "clock-refused-link", "consent-config-off-then-yes", "consent-no-then-yes",
+    "early-initial-link", "early-link",
     "link-delivered-in-order", "link-expires-after-60-seconds", "link-inside-the-app", "link-launch-delivered-twice",
     "link-newest-waits", "link-parked-before-consent", "link-read-by-the-app", "link-same-url-again",
     "link-slow-details", "link-waits-for-first-listener",
@@ -79,8 +55,8 @@ final class BehaviourCasesTests: XCTestCase {
         XCTFail("\(id): \(failure)")
       }
       if Self.passWithStandIns.contains(id) {
-        let failure = try await self.failure(of: behaviourCase, in: file, .standIns)
-        XCTAssertNil(failure, "\(id) with stand-ins")
+        let failure = try await self.failure(of: behaviourCase, in: file, .installAndStandIns)
+        XCTAssertNil(failure, "\(id) with a stand-in")
       }
     }
     print(
