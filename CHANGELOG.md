@@ -9,4 +9,6 @@ All notable changes to adto-ios are listed here. The format is based on
 ### Added
 
 - The Swift package `AdtoSDK` for iOS 15 and later, with its privacy manifest and no
-  dependencies. It has no public API yet.
+  dependencies.
+- The public API: `Adto.shared` with all its calls and types. Most calls do nothing yet, and
+  nothing is sent to a server.

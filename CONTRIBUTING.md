@@ -10,18 +10,21 @@ Never report a security problem in public. Write to hello@adto.app with `SECURIT
 | Path | What it is |
 |---|---|
 | `Sources/AdtoSDK/` | The SDK, in Swift 6 language mode |
+| `Sources/AdtoSDK/Adto*.swift` | Everything public. `Adto` passes each call on to `Core` |
+| `Sources/AdtoSDK/Internal/` | `AdtoLine` runs the SDK's work in order, `Core` holds its state. `Seams.swift` has the protocols for everything outside, `Slots.swift` those for the parts behind `Core` |
 | `Sources/AdtoSDK/Device/` | The device layer. `DeviceAccess` is the protocol, `SystemDevice` the real phone |
 | `Sources/AdtoSDK/State/` | The SDK's files on the phone |
 | `Sources/AdtoShared/Copied/` | **Copied from flutter_adto. Do not edit here.** Swift 5 language mode |
 | `Sources/AdtoShared/SharedReads.swift` | Passes calls on to the copied files, whose types are internal |
 | `Tests/AdtoSDKTests/` | Tests that need no iPhone. They run on macOS and on the simulator |
+| `Tests/AdtoSDKTests/Support/` | The fake server, clock, disk and phone, and `Harness`, which puts the whole SDK on them |
 | `Tests/Shared/`, `Tests/Fixtures/` | **Copied from flutter_adto. Do not edit here.** |
 | `HostTests/` | A package that compiles the same files for macOS, through symlinks |
 | `TestApp/` | An app for the tests that need the Keychain, the pasteboard or an app bundle |
 
 ## Checks
 
-CI runs these. You need Xcode 26 or later; the format and the public API are checked with Xcode 27.
+CI runs these. You need Xcode 26 and macOS 15 or later; the format and the public API are checked with Xcode 27.
 
 ```sh
 tool/format.sh --check          # without --check it formats
@@ -51,6 +54,13 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
 - **Names on the phone never change:** the folder `adto`, the `.adto_*` files and the Keychain
   service `app.adto.sdk` with its entries. All AdTo SDKs use them. A renamed one counts existing
   users as new installs.
+- **State belongs to the line.** `Core` and what is behind it run on `AdtoLine` only, one command
+  after the other, and no command waits. What waits is a job (`Core.start`): it holds no state and
+  comes back with `line.run`.
+- **A no counts at once.** Every report needs a permit (`Core.permit`), which the transport asks
+  again directly before it sends.
+- **No test sleeps.** `Harness.settle` waits until nothing can go on, and `advance` lets time pass.
+  A new `Task {}` is not seen by it, so the SDK starts jobs through `JobRunner` only.
 - **Nothing blocks the main thread.** A read that can wait goes through `offMain`; UIKit that needs
   the main thread goes through `onMain`.
 - **The phone can answer anything.** A missing or wrong value is nil, never a crash.
