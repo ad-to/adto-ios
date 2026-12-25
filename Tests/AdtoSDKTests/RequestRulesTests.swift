@@ -52,8 +52,11 @@ final class RequestRulesTests: XCTestCase {
   func testRetryAfter() {
     let now: Int64 = 784_111_777_000  // Sun, 06 Nov 1994 08:49:37 GMT
     let cases: [String?: Int64?] = [
-      "7": 7_000, " 0 ": 0, "-3": 0, "Sun, 06 Nov 1994 08:50:07 GMT": 30_000, "Sun, 06 Nov 1994 08:00:00 GMT": 0,
-      nil: nil, "": nil, "soon": nil, "9223372036854775807": .max, "99999999999999999999": nil,
+      "7": 7_000, " 0 ": 0, "-3": nil, "Sun, 06 Nov 1994 08:50:07 GMT": 30_000, "Sun, 06 Nov 1994 08:00:00 GMT": 0,
+      nil: nil, "": nil, "soon": nil, "7.5": nil,
+      // A day at most.
+      "86400": 86_400_000, "86401": 86_400_000, "9223372036854775807": 86_400_000,
+      "99999999999999999999": 86_400_000, "Fri, 31 Dec 9999 23:59:59 GMT": 86_400_000,
     ]
     for (header, wait) in cases {
       XCTAssertEqual(RetryPolicy.retryAfterMs(header, nowMs: now), wait, header ?? "none")
@@ -140,6 +143,22 @@ final class RequestRulesTests: XCTestCase {
       ["client_timestamp": .string("2026-12-02T00:00:00.000Z"), "open_at": .string("2026-12-02T00:00:00.000Z")])
     XCTAssertEqual(clock.eventToSend(["client_timestamp": .string("soon")]), ["client_timestamp": .string("soon")])
     XCTAssertEqual(clock.eventToSend(["open_at": .null]), ["open_at": .null])
+  }
+
+  /// A damaged file must not close the app. The gap in it counts as not noted.
+  func testANotedGapThatCannotBe() {
+    let time = FakeTime()
+    let clock = ServerClock(clock: time)
+    clock.observe(answer(time.wallMs() + hour))
+    for gap: Json in [.int(.max), .int(.min), .int(.max - 5), .int(1_000_000_000_000_000), .double(1e300), .null] {
+      XCTAssertEqual(
+        clock.eventToSend(["client_timestamp": .string("2026-12-01T21:00:00.000Z"), ServerClock.eventGapKey: gap]),
+        ["client_timestamp": .string("2026-12-01T22:00:00.000Z")], gap.text)
+    }
+    for ms: Int64 in [.max, .min] {
+      _ = ServerClock.moved("9999-12-31T23:59:59.999Z", byMs: ms)
+      _ = ServerClock.moved("0000-01-01T00:00:00.000Z", byMs: ms)
+    }
   }
 
   // MARK: - The text of a failure

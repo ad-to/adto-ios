@@ -13,6 +13,9 @@ final class ServerClock {
   /// A smaller gap is none: `Date` has no fractions, and the answer was on its
   /// way for a while.
   static let minGapMs: Int64 = 60_000
+  /// No phone is two hundred years off. A larger noted gap is from a damaged
+  /// file.
+  static let maxNotedGapMs: Int64 = 200 * 366 * 86_400_000
 
   /// In a queued event: the gap that was known when it was queued. Never sent.
   static let eventGapKey = "_adto_clock_gap_ms"
@@ -57,7 +60,8 @@ final class ServerClock {
     guard isKnown else { return sent }
     for (time, gap) in [("client_timestamp", Self.eventGapKey), ("open_at", Self.openGapKey)] {
       guard let value = event[time]?.string else { continue }
-      sent[time] = .string(Self.moved(value, byMs: event[gap]?.int ?? offsetMs))
+      let noted = event[gap]?.int.flatMap { (-Self.maxNotedGapMs...Self.maxNotedGapMs).contains($0) ? $0 : nil }
+      sent[time] = .string(Self.moved(value, byMs: noted ?? offsetMs))
     }
     return sent
   }
@@ -65,7 +69,8 @@ final class ServerClock {
   /// A text that is no time stays as it is, and so does one that does not move.
   static func moved(_ time: String, byMs ms: Int64) -> String {
     guard ms != 0, let old = IsoTime.ms(time) else { return time }
-    return IsoTime.text(ms: old + ms)
+    let (new, isTooFar) = old.addingReportingOverflow(ms)
+    return isTooFar ? time : IsoTime.text(ms: new)
   }
 
   /// The server refused the request because of its time.

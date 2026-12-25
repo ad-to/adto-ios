@@ -41,14 +41,17 @@ enum RetryPolicy {
     return min(Int64(delay.rounded()), maxMs)
   }
 
+  /// A wait that the server asks for is a day at most.
+  static let maxRetryAfterMs: Int64 = 24 * 3_600_000
+
   /// A `Retry-After` header as a wait: seconds or a date. Nil when there is none
   /// or it can't be read, 0 for a time that is over.
   static func retryAfterMs(_ header: String?, nowMs: Int64) -> Int64? {
     guard let header = header?.trimmingCharacters(in: .whitespaces), !header.isEmpty else { return nil }
-    if let seconds = Int64(header) {
-      let (ms, isTooBig) = max(0, seconds).multipliedReportingOverflow(by: 1_000)
-      return isTooBig ? .max : ms
+    if header.utf8.allSatisfy({ (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }) {
+      // Nil: more digits than a number can have.
+      return min(Int64(header) ?? .max, maxRetryAfterMs / 1_000) * 1_000
     }
-    return HttpDate.ms(header).map { max(0, $0 - nowMs) }
+    return HttpDate.ms(header).map { min(max(0, $0 - nowMs), maxRetryAfterMs) }
   }
 }
