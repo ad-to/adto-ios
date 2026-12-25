@@ -5,20 +5,28 @@ import UIKit
 
 /// The real phone: the shared files, with types.
 struct SystemDevice: DeviceAccess {
+  /// One Keychain call at a time, for the whole app. Of two first reads side by
+  /// side, only one can store the install dates; the other would report none.
+  private static let keychain = DispatchQueue(label: "app.adto.sdk.keychain", qos: .userInitiated)
+
   func appInfo() async -> AppInfo? {
     await offMain { AppInfo.read(from: .main) }
   }
 
   func installDates() async -> InstallDates? {
-    await offMain { InstallDates(loose: SharedReads.installDates()) }
+    await offMain(on: Self.keychain) { InstallDates(loose: SharedReads.installDates()) }
   }
 
   func deviceID(persisted: Bool) async -> String? {
     guard persisted else { return await vendorID() }
     return await DeviceID.persisted(
-      stored: { await offMain { DeviceID.Stored(SharedReads.keychainValue(DeviceID.account)) } },
+      stored: {
+        await offMain(on: Self.keychain) { DeviceID.Stored(SharedReads.keychainValue(DeviceID.account)) }
+      },
       vendorID: vendorID,
-      store: { id in _ = await offMain { SharedReads.addKeychainValue(id, account: DeviceID.account) } }
+      store: { id in
+        _ = await offMain(on: Self.keychain) { SharedReads.addKeychainValue(id, account: DeviceID.account) }
+      }
     )
   }
 
@@ -67,10 +75,11 @@ struct SystemDevice: DeviceAccess {
   }
 
   /// `UIApplication.shared` says it is never nil, but it is before UIKit has
-  /// started: in `init()` of a SwiftUI `App`, where apps start this SDK.
+  /// started: in `init()` of a SwiftUI `App`, where apps start this SDK. By
+  /// name, because code that is also built for app extensions can't name it.
   @MainActor
   private static var runningApp: UIApplication? {
-    UIApplication.perform(#selector(getter: UIApplication.shared))?.takeUnretainedValue() as? UIApplication
+    UIApplication.perform(NSSelectorFromString("sharedApplication"))?.takeUnretainedValue() as? UIApplication
   }
 }
 

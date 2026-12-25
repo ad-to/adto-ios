@@ -57,9 +57,14 @@ func firstAnswer<Value: Sendable>(_ start: (Answer<Value>) -> Void) async -> Val
 
 /// Runs a blocking read on a background thread that is not one of Swift's own:
 /// those are few, and a read can hold its thread for minutes.
-func offMain<Value: Sendable>(_ read: @escaping @Sendable () -> Value?) async -> Value? {
+///
+/// - Parameter queue: a serial queue for reads that must not run side by side.
+func offMain<Value: Sendable>(
+  on queue: DispatchQueue = .global(qos: .userInitiated),
+  _ read: @escaping @Sendable () -> Value?
+) async -> Value? {
   await firstAnswer { answer in
-    DispatchQueue.global(qos: .userInitiated).async {
+    queue.async {
       // Cancelled while it waited for a thread: don't ask the phone, since the
       // pasteboard would ask the user.
       guard !answer.isGiven else { return }

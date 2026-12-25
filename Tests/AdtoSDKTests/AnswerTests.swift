@@ -17,6 +17,29 @@ final class AnswerTests: XCTestCase {
     XCTAssertEqual(wasMain, false)
   }
 
+  func testReadsOnOneSerialQueueDoNotRunSideBySide() async {
+    let queue = DispatchQueue(label: "test")
+    let running = Locked(0)
+    let most = Locked(0)
+    await withTaskGroup(of: Void.self) { group in
+      for _ in 0..<8 {
+        group.addTask {
+          _ = await offMain(on: queue) { () -> Bool? in
+            let now = running.withLock {
+              $0 += 1
+              return $0
+            }
+            most.withLock { $0 = max($0, now) }
+            usleep(2_000)
+            running.withLock { $0 -= 1 }
+            return true
+          }
+        }
+      }
+    }
+    XCTAssertEqual(most.withLock { $0 }, 1)
+  }
+
   @MainActor
   func testAMainThreadReadRunsOnIt() async {
     let wasMain = await onMain { Thread.isMainThread }
