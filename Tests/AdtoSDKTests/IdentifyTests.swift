@@ -290,6 +290,19 @@ final class IdentifyTests: XCTestCase {
     XCTAssertEqual(fields(h.sentEvents, "customer_id"), ["c"])
   }
 
+  /// It never leaves the phone, so no later call with these values may count as its
+  /// repeat. The events after it still name the customer.
+  func testOneThatIsTooLargeIsNotRemembered() async {
+    await h.open()
+    h.adto.identify(customerId: "c", name: String(repeating: "x", count: EventQueue.maxEventBytes))
+    await h.settle()
+    XCTAssertEqual(h.disk.events, [])
+    XCTAssertNil(h.saved("last_identify"))
+    h.adto.trackEvent("a")
+    await h.flush()
+    XCTAssertEqual(fields(h.sentEvents, "type", "customer_id"), ["custom c"])
+  }
+
   func testARepeatAfterANoAndAYesIsSent() async throws {
     await h.open()
     h.adto.identify(customerId: "c", gender: .female)
