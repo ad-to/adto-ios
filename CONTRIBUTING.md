@@ -11,17 +11,20 @@ Never report a security problem in public. Write to hello@adto.app with `SECURIT
 |---|---|
 | `Sources/AdtoSDK/` | The SDK, in Swift 6 language mode |
 | `Sources/AdtoSDK/Adto*.swift` | Everything public. `Adto` passes each call on to `Core` |
-| `Sources/AdtoSDK/Internal/` | `AdtoLine` runs the SDK's work in order, `Core` holds its state. `Seams.swift` has the protocols for everything outside, `Slots.swift` those for the parts behind `Core`. `Wire.swift` reads the server's answers |
+| `Sources/AdtoSDK/Internal/` | `AdtoLine` runs the SDK's work in order, `Core` holds its state, answers for the choice about collection and starts the parts behind it. `Seams.swift` has the protocols for everything outside, `Slots.swift` those for the parts behind `Core`. `Waits.swift` has the waits that an opt-out ends, `AppStarts.swift` tells when the user sees the app. `Wire.swift` reads the server's answers |
 | `Sources/AdtoSDK/Network/` | `ApiClient` signs and sends requests, `ServerClock` corrects the phone's clock, `RetryPolicy` says what is sent again, `UrlSessionTransport` is the real network |
 | `Sources/AdtoSDK/Settings/` | The account's settings: the model, the saved copy and the request |
+| `Sources/AdtoSDK/Events/` | `EventQueue` keeps events on the phone until they are sent, `EventSender` sends a batch |
 | `Sources/AdtoSDK/Links/` | Which addresses are AdTo links, and which came twice |
-| `Sources/AdtoSDK/Device/` | The device layer. `DeviceAccess` is the protocol, `SystemDevice` the real phone |
-| `Sources/AdtoSDK/State/` | The SDK's files on the phone |
+| `Sources/AdtoSDK/Device/` | The device layer. `DeviceAccess` is the protocol, `SystemDevice` the real phone, `DeviceValues` what several reports share |
+| `Sources/AdtoSDK/State/` | The SDK's files on the phone. `SdkStateStore` has the choice, the customer, the install id and the last link |
 | `Sources/AdtoShared/Copied/` | **Copied from flutter_adto. Do not edit here.** Swift 5 language mode |
 | `Sources/AdtoShared/SharedReads.swift` | Passes calls on to the copied files, whose types are internal |
 | `Tests/AdtoSDKTests/` | Tests that need no iPhone. They run on macOS and on the simulator |
-| `Tests/AdtoSDKTests/Support/` | The fake server, clock, disk and phone, and `Harness`, which puts the whole SDK on them. `LocalServer` is a real server on this machine, for the tests of the real network |
+| `Tests/AdtoSDKTests/Support/` | The fake server, clock, disk and phone, and `Harness`, which puts the whole SDK on them. `StandIns` are small parts behind `Core`, for the tests of what `Core` gives them. `BehaviourFile` and `BehaviourRun` run the shared cases. `LocalServer` is a real server on this machine, for the tests of the real network |
 | `Tests/Shared/`, `Tests/Fixtures/` | **Copied from flutter_adto. Do not edit here.** |
+| `Tests/BehaviourCases/` | **Copied from flutter_adto. Do not edit here.** What every AdTo SDK must do, as cases. The commit is in `source.txt` |
+| `Tests/FlutterState/` | Files that the Flutter SDK wrote, for the test that this SDK goes on from them |
 | `HostTests/` | A package that compiles the same files for macOS, through symlinks |
 | `TestApp/` | An app for the tests that need the Keychain, the pasteboard or an app bundle |
 
@@ -51,6 +54,9 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
 
 ## Rules
 
+- **A shared case that can't pass yet is on the list in `BehaviourCasesTests`,** with what is
+  missing. A case that passes has to leave the list, and one that fails without being there is a
+  mistake in the SDK, never in the case.
 - **Copied files change in flutter_adto first.** Then put the new commit in
   `tool/shared-source.txt` and run `tool/sync_shared.sh`. Use a commit of its `main` branch or a
   release: GitHub also serves commits of forks, so look at that line in a review.
@@ -61,7 +67,16 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   after the other, and no command waits. What waits is a job (`Core.start`): it holds no state and
   comes back with `line.run`.
 - **A no counts at once.** Every report needs a permit (`Core.permit`), which the transport asks
-  again directly before it sends.
+  again directly before it sends. Until something of its body has left, or for a request without a
+  body until the answer, a no still stops it. A job sleeps with `line.sleep` and reads the phone
+  with `line.read`: a no ends both, and the job goes on so that it can save how its work ended.
+- **A choice that can't be read is not "nothing saved".** Collection is off then, and no file
+  changes, until the file can be read or the app gives an answer.
+- **A saved event stays as it is.** Its line in the file never changes, because another version of
+  the SDK can have put keys into it that this one doesn't know.
+- **The body of a request is made on the line, in the step that signs it** (`ApiCall.body`), so it
+  carries the install id and the times of that moment.
+- **Logs and errors name nobody:** no link, id, key or value of the app.
 - **No test sleeps.** `Harness.settle` waits until nothing can go on, and `advance` lets time pass.
   A new `Task {}` is not seen by it, so the SDK starts jobs through `JobRunner` only.
 - **No test leaves this machine.** The real network is tested against `LocalServer`, not with a
