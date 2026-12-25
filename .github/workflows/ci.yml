@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Actions are pinned by commit SHA; the comment names the release. Only GitHub's
+# standard macOS runners: the larger ones cost money for public repositories too.
+jobs:
+  shared:
+    name: Shared files match flutter_adto
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: source
+        run: |
+          commit="$(grep -E '^[0-9a-f]{40}$' tool/shared-source.txt)"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      # flutter_adto is public, so this needs no secret and also runs for pull
+      # requests from forks. A commit that is not there fails the job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ad-to/flutter_adto
+          ref: ${{ steps.source.outputs.commit }}
+          path: build/flutter_adto
+          persist-credentials: false
+      - run: tool/sync_shared.sh --check
+        env:
+          FLUTTER_ADTO_REPO: build/flutter_adto
+
+  build:
+    name: Build and test (Xcode ${{ matrix.xcode }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each image's default Xcode. The first step fails when an image moves
+        # to another major version.
+        include:
+          - xcode: 26
+            runner: macos-26
+            simulator: true
+          # A booted simulator overloads this image (actions/runner-images#15553),
+          # so its tests are only built. Set to true when that is fixed.
+          - xcode: 27
+            runner: xcode-27
+            simulator: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Xcode version
+        run: xcodebuild -version | tee /dev/stderr | grep -q "^Xcode ${{ matrix.xcode }}\."
+
+      # One Xcode only: another version can format or list declarations differently.
+      - name: Format
+        if: matrix.xcode == 27
+        run: tool/format.sh --check
+
+      - name: Tests on macOS
+        run: swift test --package-path HostTests --scratch-path build/host -Xswiftc -warnings-as-errors
+
+      - name: Release build for a device, not signed
+        run: >
+          xcodebuild build -project TestApp/TestApp.xcodeproj -scheme TestApp -configuration Release
+          -destination 'generic/platform=iOS' -derivedDataPath build/release
+          CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+      - name: Privacy manifest and linked frameworks
+        run: tool/check_build.sh build/release/Build/Products/Release-iphoneos
+      - name: Public API
+        if: matrix.xcode == 27
+        run: tool/check_api.sh build/release/Build/Products/Release-iphoneos
+
+      - name: Tests on an iOS simulator
+        if: matrix.simulator
+        run: >
+          xcodebuild test -project TestApp/TestApp.xcodeproj -scheme TestApp
+          -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' -derivedDataPath build/simulator
+          SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+      - name: Build the simulator tests
+        if: ${{ !matrix.simulator }}
+        run: >
+          xcodebuild build-for-testing -project TestApp/TestApp.xcodeproj -scheme TestApp
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator
+          SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
