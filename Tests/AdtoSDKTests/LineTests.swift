@@ -112,13 +112,23 @@ final class LineTests: XCTestCase {
 
   // MARK: - A cancelled caller
 
+  /// Asks again and again. It gives up after ten seconds, so that a broken line
+  /// is a failed test and not one that never ends.
+  private func wait(until isDone: () -> Bool) async throws {
+    let end = DispatchTime.now() + 10
+    while !isDone() {
+      if DispatchTime.now() > end { throw XCTestError(.timeoutWhileWaiting) }
+      await Task.yield()
+    }
+  }
+
   func testAnOptOutCountsWhenItsCallerIsCancelledWhileItWaits() async throws {
     let h = Harness()
     await h.start()
     h.jobs.pause()
     let caller = Task { [adto = h.adto] in try await adto.setEnabled(false) }
     // The call is in the queue, and nothing runs it.
-    while !h.jobs.step() { await Task.yield() }
+    try await wait { h.jobs.step() }
     caller.cancel()
     h.jobs.resume()
     try await caller.value
@@ -146,7 +156,7 @@ final class LineTests: XCTestCase {
     await h.start()
     let caller = Task { [adto = h.adto] in await adto.getInitialLink() }
     await h.settle()
-    while log.entries.isEmpty { await Task.yield() }
+    try await wait { !log.entries.isEmpty }
     caller.cancel()
     let link = await caller.value
     XCTAssertNil(link)
