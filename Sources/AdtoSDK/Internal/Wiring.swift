@@ -6,7 +6,7 @@ struct Wiring: Sendable {
   static let complete = Wiring { core in
     Slots(
       install: InstallRegistrar(core),
-      claims: NoClaims(),
+      claims: LateClaims(core),
       links: LinkPipeline(core, reports: NoLinkReports()),
       linkApi: NoLinkApi(),
       telemetry: Telemetry(core),

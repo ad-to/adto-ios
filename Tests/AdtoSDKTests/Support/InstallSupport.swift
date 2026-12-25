@@ -6,8 +6,8 @@ extension Wiring {
   /// All parts that are built, with a small one for the reports of links.
   static let installAndStandIns = Wiring { core in
     Slots(
-      install: InstallRegistrar(core), links: LinkPipeline(core, reports: StandInLinkReports(core)),
-      telemetry: Telemetry(core))
+      install: InstallRegistrar(core), claims: LateClaims(core),
+      links: LinkPipeline(core, reports: StandInLinkReports(core)), telemetry: Telemetry(core))
   }
 }
 
