@@ -140,12 +140,13 @@ final class LinkPipeline: LinkSlot {
 
   func initialLink(_ answer: Answer<AdtoLinkClick>) {
     guard case .known(let link) = launch else { return launchAskers.append(answer) }
-    guard let link else { return answer.give(nil) }
+    guard let link else {
+      answer.give(nil)
+      return
+    }
     link.whenKnown { [delivery] click in
       // A caller that was cancelled does not have the link. It stays for a listener.
-      guard !answer.isGiven else { return }
-      delivery.read(link.link.arrival.number)
-      answer.give(click)
+      if answer.give(click) { delivery.read(link.link.arrival.number) }
     }
   }
 

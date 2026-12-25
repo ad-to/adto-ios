@@ -239,6 +239,29 @@ final class HeldLinkTests: XCTestCase {
     XCTAssertEqual(clicks, ["spring"])
   }
 
+  /// The cancel comes from another thread, so it can also come while the line gives
+  /// the answer. Either the caller has the link then or the next listener.
+  func testACancelInTheMomentOfTheAnswerLosesNoLink() async {
+    for _ in 0..<1_000 {
+      h = Harness(wiring: .standIns)
+      await h.open(link: "spring", enabled: false)
+      let answer = Answer<AdtoLinkClick>()
+      let isAtTheAnswer = Locked(false)
+      let canceller = Thread {
+        while !isAtTheAnswer.withLock({ $0 }) {}
+        answer.give(nil)
+      }
+      canceller.start()
+      await h.core { core in
+        isAtTheAnswer.withLock { $0 = true }
+        core.slots.links.initialLink(answer)
+      }
+      let click = await answer.value()
+      let clicks = await h.listen()
+      XCTAssertEqual(clicks, click == nil ? ["spring"] : [])
+    }
+  }
+
   // MARK: - What does not count
 
   func testOtherAddressesDoNotReplaceAHeldLink() async {
