@@ -338,23 +338,27 @@ final class ClaimOrderTests: XCTestCase {
     }
   }
 
-  /// The phone still has an id from before, but the record of its install is gone.
+  /// The phone still has an id from before, but no record says that its install is
+  /// registered.
   func testAnIdFromBeforeGetsNoClaimWhileTheInstallIsRegistered() async {
-    let h = harness()
-    h.disk[.sdkState] = #"{"install_id":"old"}"#
-    let question = h.device.hold(.pasteboardLink)
-    let answer = h.server.holdAnswers(to: FakeServer.installs)
-    await h.open()
-    await h.advance(6_000)
-    XCTAssertEqual(h.server.installs.count, 1)
-    let id = await h.core { $0.installID }
-    XCTAssertEqual(id, "old")
-    question.release()
-    await h.settle()
-    XCTAssertEqual(h.server.claims.count, 0)
-    answer.release()
-    await h.settle()
-    XCTAssertEqual(h.server.claims.map(\.path), [Claims.path(Claims.id)])
+    for record in [nil, SavedInstall.text("failed", agoMs: 86_400_000, ["install_id": .string("old")])] {
+      let h = harness()
+      h.disk[.sdkState] = #"{"install_id":"old"}"#
+      h.disk[.install] = record
+      let question = h.device.hold(.pasteboardLink)
+      let answer = h.server.holdAnswers(to: FakeServer.installs)
+      await h.open()
+      await h.advance(6_000)
+      XCTAssertEqual(h.server.installs.count, 1)
+      let id = await h.core { $0.installID }
+      XCTAssertEqual(id, "old")
+      question.release()
+      await h.settle()
+      XCTAssertEqual(h.server.claims.map(\.path), [])
+      answer.release()
+      await h.settle()
+      XCTAssertEqual(h.server.claims.map(\.path), [Claims.path(Claims.id)])
+    }
   }
 
   /// The clock of the phone is wrong, so the claim is signed again. Meanwhile the install
