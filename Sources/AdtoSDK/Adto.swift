@@ -69,7 +69,8 @@ public final class Adto: Sendable {
   // MARK: - Consent
 
   /// Turns collection on or off and saves the choice. Throws `AdtoError` if an
-  /// opt-out could not be saved or finished.
+  /// opt-out could not be saved or finished. It also counts when the caller's
+  /// task is cancelled, and never throws `CancellationError`.
   public func setEnabled(_ enabled: Bool) async throws {
     try requireStart()
     try await result(on: line) { $0.core.setEnabled(enabled) }.get()
@@ -133,6 +134,10 @@ public final class Adto: Sendable {
 
   /// Links that open the app. Each read gives a new stream. A link that arrived
   /// up to 60 seconds before the first stream goes to that stream only.
+  ///
+  /// Read each stream in one loop until its task is cancelled. A stream that you
+  /// keep but no longer read is still a listener: it can take the link that
+  /// waited, and collects all later ones.
   public var linkClicks: AsyncStream<AdtoLinkClick> {
     let (id, stream) = line.linkListeners.add()
     line.post { $0.core.slots.links.listenerAdded(id) }
@@ -196,6 +201,9 @@ public final class Adto: Sendable {
 
   /// The server's answer about this install, with the deferred link if there is
   /// one. A new stream first gets the current answer.
+  ///
+  /// Read each stream in one loop until its task is cancelled. A stream that you
+  /// keep but no longer read is still a listener and collects all later answers.
   public var installs: AsyncStream<AdtoInstall> {
     let (id, stream) = line.installListeners.add()
     line.post { $0.core.installListenerAdded(id) }
@@ -208,7 +216,8 @@ public final class Adto: Sendable {
   }
 
   /// The install's attribution, from memory or the server. Nil if the server
-  /// knows no install.
+  /// knows no install. Throws `AdtoError`, or `CancellationError` when the
+  /// caller's task is cancelled.
   public func getAttributionData() async throws -> AdtoInstall? {
     try requireStart()
     return try await reply(from: line) { $0.core.slots.insight.attribution($1) }
@@ -218,14 +227,16 @@ public final class Adto: Sendable {
 
   /// Makes a link. The app's key needs the right to do this, which is off
   /// unless the account turned it on; without it this throws an `AdtoError` with
-  /// `statusCode` 403.
+  /// `statusCode` 403. Throws `CancellationError` when the caller's task is
+  /// cancelled; the link can have been made then.
   public func createLink(_ request: AdtoLinkRequest) async throws -> AdtoLink {
     try requireStart()
     return try await reply(from: line) { $0.core.slots.linkApi.createLink(request, $1) }
   }
 
   /// The customer's own link for inviting others. The same customer and
-  /// campaign give the same link.
+  /// campaign give the same link. Throws `AdtoError`, or `CancellationError` when
+  /// the caller's task is cancelled.
   public func createReferralLink(customerId: String, campaign: String? = nil) async throws -> AdtoLink {
     try requireStart()
     return try await reply(from: line) {
@@ -233,7 +244,8 @@ public final class Adto: Sendable {
     }
   }
 
-  /// Reads where a link leads, without counting a click.
+  /// Reads where a link leads, without counting a click. Throws `AdtoError`, or
+  /// `CancellationError` when the caller's task is cancelled.
   public func resolveLink(username: String, slug: String) async throws -> AdtoLinkResolution {
     try requireStart()
     return try await reply(from: line) { $0.core.slots.linkApi.resolveLink(username: username, slug: slug, $1) }
