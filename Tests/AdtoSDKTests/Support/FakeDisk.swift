@@ -18,6 +18,7 @@ final class FakeDisk: StateFiles {
     var unwritable: Set<StateFile> = []
     var undeletable: Set<StateFile> = []
     var failing: Set<Int> = []
+    var actions: [Int: @Sendable () -> Void] = [:]
     var operations: [Operation] = []
   }
 
@@ -62,6 +63,12 @@ final class FakeDisk: StateFiles {
     _ = state.withLock { $0.failing.insert(number) }
   }
 
+  /// Runs `action` when the operation with this number is done, for example to
+  /// close the app between two writes.
+  func after(operation number: Int, _ action: @escaping @Sendable () -> Void) {
+    state.withLock { $0.actions[number] = action }
+  }
+
   func read(_ file: StateFile) throws -> Data? {
     try perform(.read(file)) { state in
       state.unreadable.contains(file) ? .failure(Failure()) : .success(state.files[file])
@@ -89,10 +96,13 @@ final class FakeDisk: StateFiles {
   private func perform<Value>(
     _ operation: Operation, _ work: (inout State) -> Result<Value, Failure>
   ) throws -> Value {
-    try state.withLock { state -> Result<Value, Failure> in
+    let (result, action) = state.withLock { state -> (Result<Value, Failure>, (@Sendable () -> Void)?) in
       state.operations.append(operation)
-      if state.failing.remove(state.operations.count) != nil { return .failure(Failure()) }
-      return work(&state)
-    }.get()
+      let action = state.actions.removeValue(forKey: state.operations.count)
+      if state.failing.remove(state.operations.count) != nil { return (.failure(Failure()), action) }
+      return (work(&state), action)
+    }
+    action?()
+    return try result.get()
   }
 }
