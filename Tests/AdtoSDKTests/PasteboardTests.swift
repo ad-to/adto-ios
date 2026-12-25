@@ -100,7 +100,7 @@ final class PasteboardTests: XCTestCase {
         question?.release()
         await h.settle()
         XCTAssertEqual(h.server.installs.count, 1)
-        XCTAssertNil(h.server.installs[0]["clipboard_url"])
+        XCTAssertNil(h.server.installs.first?["clipboard_url"])
         XCTAssertEqual(h.server.claims.count, 0)
         XCTAssertEqual(h.device.values.pasteboardLink, text)
         XCTAssertFalse(h.server.requests.contains { ($0.body?.text ?? "").contains("secret") })
@@ -219,7 +219,7 @@ final class PasteboardTests: XCTestCase {
     XCTAssertEqual(h.server.installs.count, 0)
     await h.advance(1)
     XCTAssertEqual(h.server.installs.count, 1)
-    XCTAssertNil(h.server.installs[0]["clipboard_url"])
+    XCTAssertNil(h.server.installs.first?["clipboard_url"])
     XCTAssertEqual(h.savedInstall?["status"], .string("tracked"))
     await h.advance(120_000)
     question.release()
@@ -338,8 +338,8 @@ final class PasteboardTests: XCTestCase {
       XCTAssertEqual(h.savedInstall?["status"], .string("tracked"), "\(read)")
       XCTAssertEqual(h.sentEvents.count, 1, "\(read)")
       let isToken = read == .appleAdsToken
-      XCTAssertEqual(h.server.installs[0]["asa_token"], isToken ? nil : .string(Claims.token), "\(read)")
-      XCTAssertEqual(h.server.installs[0]["clipboard_url"], isToken ? .string(Self.link) : nil, "\(read)")
+      XCTAssertEqual(h.server.installs.first?["asa_token"], isToken ? nil : .string(Claims.token), "\(read)")
+      XCTAssertEqual(h.server.installs.first?["clipboard_url"], isToken ? .string(Self.link) : nil, "\(read)")
     }
   }
 }
