@@ -329,6 +329,21 @@ final class AttributionTests: XCTestCase {
     XCTAssertEqual(h.server.installs.count, 0)
   }
 
+  /// A gateway whose server is down says 404 too, in whatever words.
+  func testA404ThatIsNotFromAdToIsAFailureAndLosesNothing() async throws {
+    let h = await later(Self.withoutDeviceID)
+    h.server.tellsTime = false
+    for reply in [Self.notFound, .error(404, "not_found"), .json("<html>", status: 404), .json("", status: 404)] {
+      h.server.reply(to: Self.path, reply)
+      let error = await error(await ask(h))
+      XCTAssertEqual(error?.type, .network)
+      XCTAssertEqual(error?.message, "Failed to fetch attribution: the answer is not from AdTo")
+    }
+    XCTAssertEqual(h.server.installs.count, 0)
+    XCTAssertEqual(h.savedInstall?["status"], .string("tracked"))
+    XCTAssertEqual(h.saved("install_id"), .string(Self.known))
+  }
+
   func testAnInstallThatTheServerLostIsRegisteredAgainOnce() async throws {
     let h = await later(Self.withoutDeviceID)
     h.server.reply(to: Self.path, Self.notFound)

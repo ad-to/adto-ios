@@ -17,13 +17,9 @@ struct AttributionRead: Sendable {
     let installID = await line.run { $0.core.installID }
     guard let query = Self.query(deviceID: deviceID, installID: installID) else { return .success(nil) }
     let call = ApiCall(method: .get, path: "/api/v1/attribution?\(query)", origin: .sdk(generation: generation))
-    let result: Result<AdtoInstall?, AdtoError>
-    do throws(AdtoError) {
-      result = .success(
-        try await ApiClient(line).model(call, failure: "Failed to fetch attribution") { json in
-          // Without it an answer about something else would be an organic install.
-          json["matched"]?.bool == nil ? nil : AdtoInstall(json)
-        })
+    let result: Result<HttpResponse?, TransportException>
+    do throws(TransportException) {
+      result = .success(try await ApiClient(line).send(call))
     } catch {
       result = .failure(error)
     }
@@ -43,20 +39,40 @@ extension Core {
   /// - Parameter askedID: the id of the install when the server was asked. There can
   ///   be another one by now.
   fileprivate func attributionAnswered(
-    _ result: Result<AdtoInstall?, AdtoError>, installID askedID: String?, isAskedByInstall: Bool, generation: Int
+    _ result: Result<HttpResponse?, TransportException>, installID askedID: String?, isAskedByInstall: Bool,
+    generation: Int
   ) -> Result<AdtoInstall?, AdtoError> {
+    let failure = "Failed to fetch attribution"
     // The answer to a question from before a no is for nobody.
     guard canSend(generation) else { return .success(nil) }
+    let response: HttpResponse
     switch result {
-    case .success(let install):
+    case .success(let answer?): response = answer
+    case .success(nil): return .success(nil)
+    case .failure(let error): return .failure(.noAnswer(error, failure: failure))
+    }
+    let json = Json(response.body)?.object
+    switch response.status {
+    case 200:
+      // Without `matched` an answer about something else would be an organic install.
+      guard let json, json["matched"]?.bool != nil else { return .failure(.unreadable(response, failure: failure)) }
+      let install = AdtoInstall(json)
       // Not when there was one and it is gone: the server lost it, and this answer is
       // from before that.
-      if askedID == nil, installID == nil, let id = install?.installId, !id.isEmpty { state.setInstallID(id) }
-      return result
-    case .failure(let error):
-      guard error.statusCode == 404 else { return result }
-      if isAskedByInstall, error.code == "install_not_found", let askedID { slots.install.recover(askedID) }
+      if askedID == nil, installID == nil, let id = install.installId, !id.isEmpty { state.setInstallID(id) }
+      return .success(install)
+    case 404:
+      // Something in between, such as a gateway whose server is down, knows nothing
+      // about the install.
+      guard response.headers["x-request-id"] != nil else {
+        return .failure(.unreadable(response, failure: failure))
+      }
+      if isAskedByInstall, json?["error"]?.object?["code"]?.string == "install_not_found", let askedID {
+        slots.install.recover(askedID)
+      }
       return .success(nil)
+    default:
+      return .failure(.refused(response, failure: failure, nowMs: serverClock.nowMs))
     }
   }
 }
