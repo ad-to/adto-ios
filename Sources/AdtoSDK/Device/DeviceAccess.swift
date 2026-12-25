@@ -41,4 +41,18 @@ protocol DeviceAccess: Sendable {
   func appleAdsToken() async -> String?
 
   func connectionType() async -> ConnectionType?
+
+  /// The phone's first language, such as `en_US` or `zh_Hans_CN`. Not the one
+  /// this app is shown in.
+  func language() -> String?
+
+  /// Such as "17.5.1".
+  func osVersion() async -> String?
+
+  func hardware() async -> Hardware?
+
+  /// The size of the app's window, which is the whole screen on an iPhone.
+  func screen() async -> Screen?
+
+  func displaySettings() async -> DisplaySettings?
 }

@@ -74,11 +74,89 @@ struct SystemDevice: DeviceAccess {
     await ConnectionType.current()
   }
 
+  func language() -> String? {
+    Locale.preferredLanguages.first.flatMap(PhoneLanguage.text)
+  }
+
+  func osVersion() async -> String? {
+    await onMain { UIDevice.current.systemVersion }
+  }
+
+  func hardware() async -> Hardware? {
+    await onMain { Hardware(model: Self.model, deviceName: UIDevice.current.model, isPhysical: Self.isPhysical) }
+  }
+
+  func screen() async -> Screen? {
+    await onMain {
+      // Not `nativeBounds`: with Display Zoom it is not what a web page sees,
+      // and the server compares the two.
+      let window = Self.keyWindow
+      let screen = window?.screen ?? UIScreen.main
+      return Screen(points: window?.bounds.size ?? screen.bounds.size, scale: screen.scale)
+    }
+  }
+
+  func displaySettings() async -> DisplaySettings? {
+    await onMain {
+      let app = Self.runningApp
+      let traits = Self.keyWindow?.traitCollection ?? UIScreen.main.traitCollection
+      return DisplaySettings(
+        textSize: Self.textSize(app?.preferredContentSizeCategory ?? traits.preferredContentSizeCategory),
+        isDark: traits.userInterfaceStyle == .dark,
+        isHighContrast: UIAccessibility.isDarkerSystemColorsEnabled,
+        reducesMotion: UIAccessibility.isReduceMotionEnabled
+      )
+    }
+  }
+
+  /// Such as "iPhone16,1"; on the simulator the model it stands for.
+  private static var model: String? {
+    if let simulated = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] { return simulated }
+    var system = utsname()
+    guard uname(&system) == 0 else { return nil }
+    let bytes = withUnsafeBytes(of: system.machine) { Array($0.prefix { $0 != 0 }) }
+    return LooseValue.text(String(decoding: bytes, as: UTF8.self))
+  }
+
+  private static var isPhysical: Bool {
+    #if targetEnvironment(simulator)
+    false
+    #else
+    true
+    #endif
+  }
+
+  /// The size of body text in points. The same table as in the Flutter SDK.
+  static func textSize(_ category: UIContentSizeCategory) -> Int {
+    switch category {
+    case .extraSmall: 14
+    case .small: 15
+    case .medium: 16
+    case .large: 17
+    case .extraLarge: 19
+    case .extraExtraLarge: 21
+    case .extraExtraExtraLarge: 23
+    case .accessibilityMedium: 28
+    case .accessibilityLarge: 33
+    case .accessibilityExtraLarge: 40
+    case .accessibilityExtraExtraLarge: 47
+    case .accessibilityExtraExtraExtraLarge: 53
+    default: 17
+    }
+  }
+
+  @MainActor
+  private static var keyWindow: UIWindow? {
+    let scenes = runningApp?.connectedScenes.compactMap { $0 as? UIWindowScene } ?? []
+    let active = scenes.first { $0.activationState == .foregroundActive }
+    return active?.keyWindow ?? scenes.lazy.compactMap(\.keyWindow).first
+  }
+
   /// `UIApplication.shared` says it is never nil, but it is before UIKit has
   /// started: in `init()` of a SwiftUI `App`, where apps start this SDK. By
   /// name, because code that is also built for app extensions can't name it.
   @MainActor
-  private static var runningApp: UIApplication? {
+  static var runningApp: UIApplication? {
     UIApplication.perform(NSSelectorFromString("sharedApplication"))?.takeUnretainedValue() as? UIApplication
   }
 }
