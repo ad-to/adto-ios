@@ -178,6 +178,8 @@ final class InstallOrderTests: XCTestCase {
     await h.open()
     await h.advance(1_000)
     XCTAssertEqual(h.server.installs.count, 2)
+    // The start has some of its own, for a moment.
+    await h.advance(5_000)
     XCTAssertNotEqual(h.time.timersMs, [])
     try await h.adto.setEnabled(false)
     XCTAssertEqual(h.time.timersMs, [])

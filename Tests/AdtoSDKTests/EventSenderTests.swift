@@ -100,7 +100,7 @@ final class EventSenderTests: XCTestCase {
     let log = SlotLog()
     for (saved, sent) in [(nil as String?, "known"), ("saved", "saved")] {
       let h = Harness(
-        wiring: Wiring { core in Slots(install: Install(log, core, id: "known"), telemetry: StandInTelemetry(core)) })
+        wiring: Wiring { core in Slots(install: Install(log, core, id: "known"), telemetry: Telemetry(core)) })
       await h.open()
       await h.core { $0.state.setInstallID(saved) }
       h.adto.trackEvent("a")
@@ -132,7 +132,7 @@ final class EventSenderTests: XCTestCase {
     let log = SlotLog()
     let never = Hold()
     let h = Harness(
-      wiring: Wiring { core in Slots(install: Install(log, core, wait: never), telemetry: StandInTelemetry(core)) })
+      wiring: Wiring { core in Slots(install: Install(log, core, wait: never), telemetry: Telemetry(core)) })
     await h.open()
     h.adto.trackEvent("a")
     let flush = h.call { await $0.flush() }
@@ -152,7 +152,7 @@ final class EventSenderTests: XCTestCase {
     let log = SlotLog()
     let never = Hold()
     let h = Harness(
-      wiring: Wiring { core in Slots(install: Install(log, core, wait: never), telemetry: StandInTelemetry(core)) })
+      wiring: Wiring { core in Slots(install: Install(log, core, wait: never), telemetry: Telemetry(core)) })
     await h.open()
     h.adto.trackEvent("a")
     let flush = h.call { await $0.flush() }
@@ -223,7 +223,7 @@ final class EventSenderTests: XCTestCase {
 
   func testTheInstallHearsFromTheAnswer() async {
     let log = SlotLog()
-    let wiring = Wiring { core in Slots(install: Install(log, core), telemetry: StandInTelemetry(core)) }
+    let wiring = Wiring { core in Slots(install: Install(log, core), telemetry: Telemetry(core)) }
     for (reply, id, expected) in [
       (FakeServer.Reply.json("{}"), nil as String?, ["wait", "retry true"]), (.json("{}"), "i", ["wait"]),
       (.json(#"{"action":"reregister"}"#), "i", ["wait", "recover i"]),
@@ -252,7 +252,7 @@ final class EventSenderTests: XCTestCase {
       (nil, nil, ["retry true"]),
     ] {
       let h = Harness(
-        wiring: Wiring { core in Slots(install: Install(log, core), telemetry: StandInTelemetry(core)) })
+        wiring: Wiring { core in Slots(install: Install(log, core), telemetry: Telemetry(core)) })
       await h.open()
       await h.core { $0.state.setInstallID(sent) }
       h.server.reply(to: Self.events, .json(#"{"action":"reregister"}"#))
@@ -275,7 +275,7 @@ final class EventSenderTests: XCTestCase {
     for id in [nil, "i"] as [String?] {
       for saysYes in [false, true] {
         let h = Harness(
-          wiring: Wiring { core in Slots(install: Install(log, core), telemetry: StandInTelemetry(core)) })
+          wiring: Wiring { core in Slots(install: Install(log, core), telemetry: Telemetry(core)) })
         await h.open()
         await h.core { $0.state.setInstallID(id) }
         h.server.reply(to: Self.events, .json(#"{"action":"reregister"}"#))
@@ -299,7 +299,7 @@ final class EventSenderTests: XCTestCase {
   /// is registered go out all the same.
   func testTheInstallHearsNothingFromAStartInTheBackground() async {
     let log = SlotLog()
-    let wiring = Wiring { core in Slots(install: Install(log, core), telemetry: StandInTelemetry(core)) }
+    let wiring = Wiring { core in Slots(install: Install(log, core), telemetry: Telemetry(core)) }
     for (reply, id) in [(FakeServer.Reply.json("{}"), ""), (.json(#"{"action":"reregister"}"#), "i")] {
       let h = Harness(wiring: wiring)
       h.disk[.sdkState] = id.isEmpty ? nil : #"{"install_id":"\#(id)"}"#

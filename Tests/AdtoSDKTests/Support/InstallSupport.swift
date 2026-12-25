@@ -3,9 +3,11 @@ import Foundation
 @testable import AdtoSDK
 
 extension Wiring {
-  /// The real install part, with small parts for the rest.
+  /// All parts that are built, with a small one for the reports of links.
   static let installAndStandIns = Wiring { core in
-    Slots(install: InstallRegistrar(core), links: StandInLinks(core), telemetry: StandInTelemetry(core))
+    Slots(
+      install: InstallRegistrar(core), links: LinkPipeline(core, reports: StandInLinkReports(core)),
+      telemetry: Telemetry(core))
   }
 }
 
@@ -32,8 +34,8 @@ final class FakeClaims: Sendable {
   var wiring: Wiring {
     Wiring { [self] core in
       Slots(
-        install: InstallRegistrar(core), claims: Slot(self), links: StandInLinks(core),
-        telemetry: StandInTelemetry(core))
+        install: InstallRegistrar(core), claims: Slot(self),
+        links: LinkPipeline(core, reports: StandInLinkReports(core)), telemetry: Telemetry(core))
     }
   }
 

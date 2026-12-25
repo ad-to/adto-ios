@@ -85,8 +85,15 @@ public final class Adto: Sendable {
   // MARK: - Consent
 
   /// Turns collection on or off and saves the choice. Throws `AdtoError` if an
-  /// opt-out could not be saved or finished. It also counts when the caller's
-  /// task is cancelled, and never throws `CancellationError`.
+  /// opt-out could not be saved or finished, or if a yes could not delete the
+  /// events from before it. While the app keeps running, the SDK tries that again
+  /// when the user comes back to it.
+  ///
+  /// A yes also fails while an earlier opt-out is not finished. Then only the
+  /// opt-out is tried again: call `setEnabled(true)` again later.
+  ///
+  /// The choice also counts when the caller's task is cancelled, and this never
+  /// throws `CancellationError`.
   public func setEnabled(_ enabled: Bool) async throws {
     try requireStart()
     try await result(on: line) { $0.core.setEnabled(enabled) }.get()
@@ -200,6 +207,12 @@ public final class Adto: Sendable {
   #endif
 
   /// The link that started the app, or nil.
+  ///
+  /// An app that calls `receive(connectionOptions)` gets nil at once when there is
+  /// none. Without that call, as in SwiftUI, it takes up to 1.5 seconds after the
+  /// first screen, or 2.5 when the SDK still waits for the account's settings.
+  /// Otherwise this does not return in a process that never shows a screen, unless
+  /// the caller's task is cancelled; then it is nil.
   public func getInitialLink() async -> AdtoLinkClick? {
     guard isStarted else { return nil }
     return await answer(from: line) { $0.core.slots.links.initialLink($1) }
@@ -207,6 +220,9 @@ public final class Adto: Sendable {
 
   /// A link the user tapped inside the app: counted as an open, not as a click.
   /// Nil if it is not an AdTo link.
+  ///
+  /// Before the first screen it waits for that. In a process that never shows one it
+  /// does not return, unless the caller's task is cancelled; then it is nil.
   public func handleUrl(_ url: URL) async -> AdtoLinkClick? {
     guard isStarted else { return nil }
     let url = url.absoluteString

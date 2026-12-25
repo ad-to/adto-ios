@@ -113,7 +113,9 @@ final class StartTests: XCTestCase {
 
   private func slowInstall(_ hold: Hold) -> Wiring {
     Wiring { core in
-      Slots(install: SlowInstall(hold), links: StandInLinks(core), telemetry: StandInTelemetry(core))
+      Slots(
+        install: SlowInstall(hold), links: LinkPipeline(core, reports: StandInLinkReports(core)),
+        telemetry: Telemetry(core))
     }
   }
 
@@ -125,6 +127,23 @@ final class StartTests: XCTestCase {
     XCTAssertEqual(log.entries, [])
     XCTAssertEqual(h.server.lines, [])
     XCTAssertEqual(h.disk[.sdkState], #"{"enabled":true}"#)
+    await h.sceneActive()
+    XCTAssertEqual(log.entries, ["on screen", "linksReady"], "one start, not two")
+  }
+
+  func testAYesThatFailedStartsOnceAtTheScreen() async {
+    h = Harness(wiring: log.wiring)
+    h.disk[.sdkState] = #"{"enabled":false}"#
+    h.disk.failReads(of: .sdkState)
+    h.disk.failDeletes(of: .eventQueue)
+    await h.start()
+    let error = await h.core { core -> AdtoError? in
+      if case .failure(let error) = core.setEnabled(true) { return error }
+      return nil
+    }
+    XCTAssertEqual(error?.message, "Could not clear queued events")
+    h.disk.failReads(of: .sdkState, false)
+    h.disk.failDeletes(of: .eventQueue, false)
     await h.sceneActive()
     XCTAssertEqual(log.entries, ["on screen", "linksReady"], "one start, not two")
   }
@@ -163,6 +182,19 @@ final class StartTests: XCTestCase {
     for _ in 0..<3 { await h.sceneActive() }
     XCTAssertEqual(log.entries, ["on screen", "linksReady"])
     XCTAssertEqual(h.server.requests(to: "/api/v1/sdk-config").count, 1)
+  }
+
+  func testTheTimeOfTheFirstScreenStays() async {
+    await h.start()
+    await h.advance(1_000)
+    let before = await h.core { $0.screenShownAtMs }
+    XCTAssertNil(before)
+    let shownAtMs = h.time.monoMs()
+    await h.sceneActive()
+    await h.advance(1_000)
+    await h.sceneActive()
+    let after = await h.core { $0.screenShownAtMs }
+    XCTAssertEqual(after, shownAtMs)
   }
 
   func testWithCollectionOffOnlyLinksStart() async {
@@ -234,7 +266,7 @@ final class StartTests: XCTestCase {
     let claims = CountingClaims()
     h = Harness(
       wiring: Wiring { core in
-        Slots(install: StandInInstall(core), claims: claims.slot(), telemetry: StandInTelemetry(core))
+        Slots(install: StandInInstall(core), claims: claims.slot(), telemetry: Telemetry(core))
       })
     let answer = h.server.holdAnswers(to: "/api/v1/app-installs")
     await h.open()

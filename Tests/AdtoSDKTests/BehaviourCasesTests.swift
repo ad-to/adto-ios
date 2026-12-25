@@ -7,47 +7,18 @@ import XCTest
 /// against this one.
 final class BehaviourCasesTests: XCTestCase {
   /// A part of the SDK that is not built yet.
-  private enum Part { case links, events }
+  private enum Part { case links }
 
   /// The cases that can't pass yet, and what is missing. They run all the same:
   /// one that passes has to leave this list, and one that fails without being
   /// here is a mistake in the SDK.
   private static let waiting: [String: [Part]] = [
-    "background-first-start": [.events],
-    "background-start-installed": [.events],
-    "background-start-then-closed": [.events],
-    "clock-learned": [.events],
-    "clock-refused-batch": [.events],
     "clock-refused-link": [.links],
-    "clock-small-gap": [.events],
-    "consent-config-off-then-yes": [.links, .events],
-    "consent-no-clears-and-lasts": [.events],
-    "consent-no-not-saved": [.events],
-    "consent-no-then-yes": [.links, .events],
-    "consent-no-while-batch-waits": [.events],
-    "consent-unreadable-logout": [.events],
-    "consent-unreadable-yes": [.events],
-    "early-calls-same-turn": [.events],
-    "early-events": [.events],
+    "consent-config-off-then-yes": [.links],
+    "consent-no-then-yes": [.links],
     "early-initial-link": [.links],
     "early-link": [.links],
-    "event-503-kept-400-dropped": [.events],
-    "event-amount-not-a-number": [.events],
-    "event-during-a-batch": [.events],
-    "event-names-the-last-open": [.links, .events],
-    "event-no-and-yes-during-a-batch": [.events],
-    "event-resend": [.events],
-    "event-seven-days": [.events],
-    "event-twenty-at-once": [.events],
-    "event-waits-for-the-install": [.events],
-    "identify-before-consent": [.events],
-    "identify-gender": [.events],
-    "identify-logout": [.events],
-    "identify-logout-not-awaited": [.events],
-    "identify-repeat": [.events],
-    "identify-unknown-method": [.events],
-    "install-lost-across-a-no": [.events],
-    "install-lost-by-server": [.events],
+    "event-names-the-last-open": [.links],
     "link-delivered-in-order": [.links],
     "link-expires-after-60-seconds": [.links],
     "link-inside-the-app": [.links],
@@ -60,15 +31,14 @@ final class BehaviourCasesTests: XCTestCase {
     "link-waits-for-first-listener": [.links],
   ]
 
-  /// Cases of the list above that pass with the small stand-ins of `StandIns` for
-  /// the parts that are missing: all that they need from the rest is there.
+  /// Cases of the list above that pass with the stand-in for the reports of links:
+  /// all that they need from the rest is there.
   private static let passWithStandIns: Set<String> = [
-    "background-first-start", "background-start-installed", "background-start-then-closed", "clock-learned",
-    "clock-refused-batch", "clock-small-gap", "consent-no-clears-and-lasts", "consent-no-not-saved",
-    "consent-no-while-batch-waits", "consent-unreadable-logout", "consent-unreadable-yes", "early-calls-same-turn",
-    "early-events", "event-503-kept-400-dropped", "event-during-a-batch", "event-no-and-yes-during-a-batch",
-    "event-resend", "event-seven-days", "event-twenty-at-once", "event-waits-for-the-install", "identify-logout",
-    "identify-logout-not-awaited", "install-lost-across-a-no", "install-lost-by-server",
+    "clock-refused-link", "consent-config-off-then-yes", "consent-no-then-yes",
+    "early-initial-link", "early-link",
+    "link-delivered-in-order", "link-expires-after-60-seconds", "link-inside-the-app", "link-launch-delivered-twice",
+    "link-newest-waits", "link-parked-before-consent", "link-read-by-the-app", "link-same-url-again",
+    "link-slow-details", "link-waits-for-first-listener",
   ]
 
   func testEveryCaseForThisPhone() async throws {
@@ -86,7 +56,7 @@ final class BehaviourCasesTests: XCTestCase {
       }
       if Self.passWithStandIns.contains(id) {
         let failure = try await self.failure(of: behaviourCase, in: file, .installAndStandIns)
-        XCTAssertNil(failure, "\(id) with stand-ins")
+        XCTAssertNil(failure, "\(id) with a stand-in")
       }
     }
     print(

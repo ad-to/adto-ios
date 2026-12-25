@@ -24,7 +24,10 @@ final class Core {
   /// In every event of this process.
   let sessionID = UUID().uuidString.lowercased()
   private var startErrors: [String] = []
-  private(set) var hasShownScreen = false
+  /// When the user saw the app for the first time in this process, by
+  /// `Clock.monoMs`.
+  private(set) var screenShownAtMs: Int64?
+  var hasShownScreen: Bool { screenShownAtMs != nil }
 
   init(line: AdtoLine, wiring: Wiring) {
     self.line = line
@@ -59,7 +62,7 @@ final class Core {
   /// The user sees the app for the first time in this process.
   func screenShown() {
     guard config != nil, !hasShownScreen else { return }
-    hasShownScreen = true
+    screenShownAtMs = seams.clock.monoMs()
     // The app can have started in the background before the phone was unlocked.
     readChoiceAgain()
     guard isEnabled else { return slots.links.linksReady() }
@@ -175,7 +178,7 @@ final class Core {
   }
 
   /// - Returns: false when events from before are still on the disk. Then the choice
-  ///   stays unknown, and the next return to the app does this yes again.
+  ///   stays unknown, and the first screen or the next return does this yes again.
   private func turnOn() -> Bool {
     if state.isUnreadable {
       // The choice may have been a no, so nothing from before this yes is sent.
@@ -211,8 +214,8 @@ final class Core {
     return isCleared ? nil : .configuration("Opt-out saved but could not clear queued events")
   }
 
-  /// - Returns: why collection may start now: the choice can be read, or a yes that
-  ///   failed before went through. Nil when nothing changed.
+  /// - Returns: what changed: the choice can be read, also when it is a no, or a yes
+  ///   that failed before went through. Nil when nothing did.
   @discardableResult
   private func readChoiceAgain() -> CollectionCause? {
     if state.isUnreadable, state.isAnswered { return turnOn() ? .yes : nil }
