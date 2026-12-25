@@ -129,16 +129,16 @@ AdtoSDK AdtoEnvironment: conforms to Swift.Hashable
 AdtoSDK AdtoEnvironment: conforms to Swift.Sendable
 AdtoSDK AdtoEnvironment: conforms to Swift.SendableMetatype
 AdtoSDK AdtoEnvironment: enum AdtoEnvironment
-AdtoSDK AdtoError.Kind.api: case api
-AdtoSDK AdtoError.Kind.configuration: case configuration
-AdtoSDK AdtoError.Kind.linkResolution: case linkResolution
-AdtoSDK AdtoError.Kind.network: case network
-AdtoSDK AdtoError.Kind.unknown: case unknown
+AdtoSDK AdtoError.Kind.api: static let api: AdtoError.Kind
+AdtoSDK AdtoError.Kind.configuration: static let configuration: AdtoError.Kind
+AdtoSDK AdtoError.Kind.linkResolution: static let linkResolution: AdtoError.Kind
+AdtoSDK AdtoError.Kind.network: static let network: AdtoError.Kind
+AdtoSDK AdtoError.Kind.unknown: static let unknown: AdtoError.Kind
 AdtoSDK AdtoError.Kind: conforms to Swift.Equatable
 AdtoSDK AdtoError.Kind: conforms to Swift.Hashable
 AdtoSDK AdtoError.Kind: conforms to Swift.Sendable
 AdtoSDK AdtoError.Kind: conforms to Swift.SendableMetatype
-AdtoSDK AdtoError.Kind: enum Kind
+AdtoSDK AdtoError.Kind: struct Kind
 AdtoSDK AdtoError.code: let code: String?
 AdtoSDK AdtoError.details: let details: [String : AdtoValue]
 AdtoSDK AdtoError.errorDescription: var errorDescription: String? { get }
@@ -229,7 +229,6 @@ AdtoSDK AdtoLink.ogDescription: let ogDescription: String?
 AdtoSDK AdtoLink.ogImageUrl: let ogImageUrl: String?
 AdtoSDK AdtoLink.ogTitle: let ogTitle: String?
 AdtoSDK AdtoLink.referrerCustomerId: let referrerCustomerId: String?
-AdtoSDK AdtoLink.routingRules: let routingRules: [AdtoRoutingRule]?
 AdtoSDK AdtoLink.slug: let slug: String
 AdtoSDK AdtoLink.target: let target: String?
 AdtoSDK AdtoLink.templateId: let templateId: String?
@@ -302,22 +301,6 @@ AdtoSDK AdtoPurchaseType: conforms to Swift.Hashable
 AdtoSDK AdtoPurchaseType: conforms to Swift.Sendable
 AdtoSDK AdtoPurchaseType: conforms to Swift.SendableMetatype
 AdtoSDK AdtoPurchaseType: enum AdtoPurchaseType
-AdtoSDK AdtoRoutingRule.androidDeepLinkPath: let androidDeepLinkPath: String?
-AdtoSDK AdtoRoutingRule.androidRedirectUrl: let androidRedirectUrl: String?
-AdtoSDK AdtoRoutingRule.countries: let countries: [String]?
-AdtoSDK AdtoRoutingRule.endsAt: let endsAt: Date?
-AdtoSDK AdtoRoutingRule.fallbackUrl: let fallbackUrl: String?
-AdtoSDK AdtoRoutingRule.iosDeepLinkPath: let iosDeepLinkPath: String?
-AdtoSDK AdtoRoutingRule.iosRedirectUrl: let iosRedirectUrl: String?
-AdtoSDK AdtoRoutingRule.languages: let languages: [String]?
-AdtoSDK AdtoRoutingRule.name: let name: String?
-AdtoSDK AdtoRoutingRule.percent: let percent: Int?
-AdtoSDK AdtoRoutingRule.startsAt: let startsAt: Date?
-AdtoSDK AdtoRoutingRule.target: let target: String?
-AdtoSDK AdtoRoutingRule: conforms to Swift.Equatable
-AdtoSDK AdtoRoutingRule: conforms to Swift.Sendable
-AdtoSDK AdtoRoutingRule: conforms to Swift.SendableMetatype
-AdtoSDK AdtoRoutingRule: struct AdtoRoutingRule
 AdtoSDK AdtoSignInMethod.apple: case apple
 AdtoSDK AdtoSignInMethod.email: case email
 AdtoSDK AdtoSignInMethod.facebook: case facebook

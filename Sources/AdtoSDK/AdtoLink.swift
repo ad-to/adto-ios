@@ -45,8 +45,6 @@ public struct AdtoLink: Sendable, Equatable {
   public let forwardQuery: Bool?
   /// `dashboard`, `api`, `sdk` or `mcp`.
   public let createdVia: String?
-  /// Other destinations by country or language. The first that fits counts.
-  public let routingRules: [AdtoRoutingRule]?
   /// The template that fills what the link leaves open.
   public let templateId: String?
   public let utmSource: String?
@@ -74,7 +72,7 @@ public struct AdtoLink: Sendable, Equatable {
     fallbackUrl: String? = nil, label: String? = nil, campaign: String? = nil, adgroup: String? = nil,
     creative: String? = nil, referrerCustomerId: String? = nil, iosTapToStore: Bool? = nil,
     mobileInterstitial: Bool? = nil, appendClickId: Bool? = nil, forwardQuery: Bool? = nil,
-    createdVia: String? = nil, routingRules: [AdtoRoutingRule]? = nil, templateId: String? = nil,
+    createdVia: String? = nil, templateId: String? = nil,
     utmSource: String? = nil, utmMedium: String? = nil, utmCampaign: String? = nil, utmTerm: String? = nil,
     utmContent: String? = nil, externalId: String? = nil, expiresAt: Date? = nil, expiredUrl: String? = nil,
     disabledAt: Date? = nil, disabledReason: String? = nil, archivedAt: Date? = nil, deletedAt: Date? = nil
@@ -106,7 +104,6 @@ public struct AdtoLink: Sendable, Equatable {
     self.appendClickId = appendClickId
     self.forwardQuery = forwardQuery
     self.createdVia = createdVia
-    self.routingRules = routingRules
     self.templateId = templateId
     self.utmSource = utmSource
     self.utmMedium = utmMedium
@@ -120,44 +117,5 @@ public struct AdtoLink: Sendable, Equatable {
     self.disabledReason = disabledReason
     self.archivedAt = archivedAt
     self.deletedAt = deletedAt
-  }
-}
-
-/// Another destination for taps from some countries or languages.
-public struct AdtoRoutingRule: Sendable, Equatable {
-  public let name: String?
-  /// Two letters each, such as `DE`.
-  public let countries: [String]?
-  /// Such as `fr`.
-  public let languages: [String]?
-  /// The share of visitors it is for.
-  public let percent: Int?
-  public let startsAt: Date?
-  public let endsAt: Date?
-  public let target: String?
-  public let iosRedirectUrl: String?
-  public let androidRedirectUrl: String?
-  public let fallbackUrl: String?
-  public let iosDeepLinkPath: String?
-  public let androidDeepLinkPath: String?
-
-  init(
-    name: String? = nil, countries: [String]? = nil, languages: [String]? = nil, percent: Int? = nil,
-    startsAt: Date? = nil, endsAt: Date? = nil, target: String? = nil, iosRedirectUrl: String? = nil,
-    androidRedirectUrl: String? = nil, fallbackUrl: String? = nil, iosDeepLinkPath: String? = nil,
-    androidDeepLinkPath: String? = nil
-  ) {
-    self.name = name
-    self.countries = countries
-    self.languages = languages
-    self.percent = percent
-    self.startsAt = startsAt
-    self.endsAt = endsAt
-    self.target = target
-    self.iosRedirectUrl = iosRedirectUrl
-    self.androidRedirectUrl = androidRedirectUrl
-    self.fallbackUrl = fallbackUrl
-    self.iosDeepLinkPath = iosDeepLinkPath
-    self.androidDeepLinkPath = androidDeepLinkPath
   }
 }

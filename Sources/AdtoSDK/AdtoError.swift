@@ -2,22 +2,28 @@ import Foundation
 
 /// Why a call failed.
 public struct AdtoError: Error, Sendable, Equatable {
-  public enum Kind: Sendable {
+  /// Not an enum, because a later version can have more of them: a `switch` over
+  /// it needs a `default`.
+  public struct Kind: Sendable, Hashable {
+    let name: String
+
     /// The server refused the call. `statusCode` and usually `code` say more.
-    case api
+    public static let api = Kind(name: "api")
     /// No answer from the server.
-    case network
+    public static let network = Kind(name: "network")
     /// The SDK was used or set up wrongly, or could not save a choice.
-    case configuration
+    public static let configuration = Kind(name: "configuration")
     /// A link could not be read.
-    case linkResolution
-    case unknown
+    public static let linkResolution = Kind(name: "linkResolution")
+    /// Something else, such as an answer of the server that this version of the
+    /// SDK can't read.
+    public static let unknown = Kind(name: "unknown")
   }
 
   public let type: Kind
   /// In English, for developers. It holds no URL and no id.
   public let message: String
-  /// The HTTP status of an `api` error.
+  /// The HTTP status of the server's answer. Nil when there was none.
   public let statusCode: Int?
   /// The server's reason in one word, such as `conflict` or `rate_limited`.
   public let code: String?
