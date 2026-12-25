@@ -16,7 +16,7 @@ Never report a security problem in public. Write to hello@adto.app with `SECURIT
 | `Sources/AdtoSDK/Settings/` | The account's settings: the model, the saved copy and the request |
 | `Sources/AdtoSDK/Install/` | `InstallRegistrar` registers the install and says when it is tried again, `InstallStateStore` keeps how far that is, `InstallBody` says what is sent, `DevicePing` counts the active days |
 | `Sources/AdtoSDK/Events/` | `Telemetry` makes the events of the app's calls, with `EventMetadata` and `ScreenParams` for its values. `EventQueue` keeps them on the phone until they are sent, `EventSender` sends a batch |
-| `Sources/AdtoSDK/Links/` | Which addresses are AdTo links, and which came twice. `LinkPipeline` takes a link from its arrival to the app and knows which one started it, `LinkDelivery` keeps the order and holds the newest link for the first listener. `LinkReports` is the protocol for what the server is told and asked, which is not built yet |
+| `Sources/AdtoSDK/Links/` | Which addresses are AdTo links, and which came twice. `LinkPipeline` takes a link from its arrival to the app and knows which one started it, `LinkDelivery` keeps the order and holds the newest link for the first listener. `ServerLinkReports` tells the server about a link and asks where it leads, behind the protocol `LinkReports`. `LinkApi` has the app's own calls about links |
 | `Sources/AdtoSDK/Device/` | The device layer. `DeviceAccess` is the protocol, `SystemDevice` the real phone, `DeviceValues` what several reports share |
 | `Sources/AdtoSDK/State/` | The SDK's files on the phone. `SdkStateStore` has the choice, the customer, the install id and the last link |
 | `Sources/AdtoShared/Copied/` | **Copied from flutter_adto. Do not edit here.** Swift 5 language mode |
@@ -79,7 +79,18 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   has its number and its time from the moment it arrives. No link waits for a report. After
   the first screen or a yes it can wait 2.5 seconds for the settings, and then four seconds for the
   server's answer about it. An address that is no AdTo link is dropped, with a debug line that does
-  not name it.
+  not name it. At most 50 links wait for the first screen or the settings: then the oldest one is
+  dropped, and `handleUrl` answers nil for it although it is an AdTo link.
+- **Links are reported in the order of their arrival.** After a yes the links from before it come
+  first, and later ones wait until the account of those is known. Only a link whose account is
+  looked up while a newer one comes is reported after it. So events name the link with the highest
+  number that the server has not refused, not the one that was reported last.
+- **No report names the install of another phone.** A backup brings the SDK's files along, so the
+  install id counts only when the file of the install was compared with this phone.
+- **An answer without `x-request-id` is not from AdTo.** The sign-in page of a Wi-Fi network or a
+  gateway says nothing about a link, whatever its status is.
+- **Data of a link is never cut.** `createLink` fails when the request is over 1 MB, or when the
+  data is nested deeper than 32 levels. Only a number that JSON does not have is left out.
 - **A saved event stays as it is.** Its line in the file never changes, because another version of
   the SDK can have put keys into it that this one doesn't know.
 - **One install has one attempt id.** It is saved before the first request and stays the same in

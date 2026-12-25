@@ -222,7 +222,9 @@ public final class Adto: Sendable {
   /// Nil if it is not an AdTo link.
   ///
   /// Before the first screen it waits for that. In a process that never shows one it
-  /// does not return, unless the caller's task is cancelled; then it is nil.
+  /// does not return, unless the caller's task is cancelled; then it is nil. At most 50
+  /// links wait for the first screen or for the account's settings: a newer one takes the
+  /// place of the oldest, for which this then answers nil although it is an AdTo link.
   public func handleUrl(_ url: URL) async -> AdtoLinkClick? {
     guard isStarted else { return nil }
     let url = url.absoluteString
