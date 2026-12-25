@@ -248,8 +248,9 @@ public final class Adto: Sendable {
   }
 
   /// The install's attribution, from memory or the server. Nil if the server
-  /// knows no install. Throws `AdtoError`, or `CancellationError` when the
-  /// caller's task is cancelled.
+  /// knows no install. While collection is off the server is not asked, so it is
+  /// nil unless this launch has the answer already. Throws `AdtoError`, or
+  /// `CancellationError` when the caller's task is cancelled.
   public func getAttributionData() async throws -> AdtoInstall? {
     try requireStart()
     return try await reply(from: line) { $0.core.slots.insight.attribution($1) }
@@ -285,7 +286,11 @@ public final class Adto: Sendable {
 
   // MARK: - Diagnostics
 
-  /// What is set up wrongly: start errors, key, bundle id, URL schemes.
+  /// What is set up wrongly: start errors, key, bundle id, URL schemes, link domains.
+  ///
+  /// Sends nothing, so it works with collection off too. It compares the app with the
+  /// settings that the SDK last got from the server, and says so when there are none:
+  /// the SDK asks for them after the first screen.
   public func diagnostics() async -> AdtoDiagnostics {
     await answer(from: line) { $0.core.diagnostics($1) }
       ?? AdtoDiagnostics(startErrors: [], warnings: ["The check was cancelled."])

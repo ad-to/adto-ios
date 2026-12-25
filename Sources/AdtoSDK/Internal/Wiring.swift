@@ -10,7 +10,7 @@ struct Wiring: Sendable {
       links: LinkPipeline(core, reports: NoLinkReports()),
       linkApi: NoLinkApi(),
       telemetry: Telemetry(core),
-      insight: NoInsight()
+      insight: Insight(core)
     )
   }
 }
