@@ -1,0 +1,2 @@
+# The flutter_adto commit that tool/sync_shared.sh copies from.
+a50aaae28be564aa3accb6edb690115288a03e07
