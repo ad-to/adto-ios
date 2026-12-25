@@ -104,7 +104,8 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
 - **One install has one attempt id.** It is saved before the first request and stays the same in
   every try, also after a request that was not sent: the phone can't always know that. A new id
   would count the install twice. What the server answered is saved after a no too.
-- **The pasteboard belongs to the user.** It is read once per launch until the install is registered,
+- **The pasteboard belongs to the user.** It is read once per launch, and again
+  after a no and a yes, until the install is registered,
   never for one that the server lost. What is no AdTo link with a tap or a name is thrown away at
   once. It is cleared only when the server used the link and nothing was copied since the read began.
 - **The install waits for no signal without a limit.** What comes later is claimed, for the install

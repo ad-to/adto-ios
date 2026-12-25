@@ -57,7 +57,8 @@ For Flutter and React Native there are finished SDKs:
   Ads token is sent too, by a later launch when it was not there in time.
 - `getAttributionData` gives the server's answer about the install at a later launch too. It asks by
   the device id, or by the install when the app does not let the SDK collect that. With collection off
-  it asks nothing.
+  it asks nothing. It does not wait for the registration: until then it gives nil, or the answer about an
+  earlier install on this phone. At the first launch use `installs`.
 - `diagnostics()` says what is set up wrongly: a start that failed, another AdTo SDK in the same app,
   a key of the wrong environment, and a bundle ID, URL scheme or link domain that is not as in the
   dashboard. It sends nothing. It compares with the settings that the SDK last got from the server,

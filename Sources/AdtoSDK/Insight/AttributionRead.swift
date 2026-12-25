@@ -8,13 +8,17 @@ struct AttributionRead: Sendable {
   func run() async -> Result<AdtoInstall?, AdtoError> {
     let id = await line.run { $0.core.device.deviceID(generation: generation) }
     let deviceID = await line.seams.within(Core.deviceIDWaitMs, id)
+    var isOwn = false
     if deviceID == nil {
       // Before the first try to register, the id of the install can still be only in
-      // its own file, or have come with a backup of another phone. This settles it.
+      // its own file, or have come with a backup of another phone.
       let check = await line.run { $0.core.slots.install.registeredBefore() }
-      _ = await check()
+      isOwn = await check()
     }
-    let installID = await line.run { $0.core.installID }
+    // An id that nobody compared with this phone yet is not asked for.
+    let installID = await line.run { [isOwn] line in
+      isOwn || line.core.registrar?.store.current != nil ? line.core.installID : nil
+    }
     guard let query = Self.query(deviceID: deviceID, installID: installID) else { return .success(nil) }
     let call = ApiCall(method: .get, path: "/api/v1/attribution?\(query)", origin: .sdk(generation: generation))
     let result: Result<HttpResponse?, TransportException>
