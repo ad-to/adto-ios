@@ -128,8 +128,7 @@ final class EventQueueTests: XCTestCase {
     XCTAssertEqual(saved.last, "new")
   }
 
-  /// This process has no queue then. What is on the disk may be readable for the
-  /// next one.
+  /// There is no queue then. What is on the disk may be readable later.
   func testAFileThatCannotBeReadIsLeftAlone() async {
     h.disk[.eventQueue] = #"{"event_name":"old"}"# + "\n"
     h.disk.failReads(of: .eventQueue)
@@ -149,6 +148,53 @@ final class EventQueueTests: XCTestCase {
     XCTAssertNil(h.disk[.eventQueue])
     await add("new")
     XCTAssertEqual(saved, ["new"])
+  }
+
+  /// As with the saved choice, a return to the app is when a new try can work.
+  func testAFileThatCouldNotBeReadIsReadAgainAtAReturn() async {
+    var config = Harness.config
+    config.debugLogging = true
+    h.disk[.eventQueue] = #"{"event_name":"old","customer_id":"c-secret"}"# + "\n"
+    h.disk.failReads(of: .eventQueue)
+    await h.start(config)
+    await h.sceneActive()
+    XCTAssertEqual(h.log.debugLines.count, 1)
+    await h.becameActive()
+    XCTAssertEqual(h.log.debugLines.count, 2, "still locked, and tried once more")
+    XCTAssertFalse(h.log.debugLines.joined().contains("secret"))
+    XCTAssertEqual(sender.names, [])
+
+    h.disk.failReads(of: .eventQueue, false)
+    await h.becameActive()
+    XCTAssertEqual(sender.names, [["old"]])
+    await add("new")
+    XCTAssertEqual(saved, ["new"])
+    h.disk.forgetOperations()
+    await h.becameActive()
+    XCTAssertEqual(h.disk.operations, [], "it is read once")
+    XCTAssertEqual(saved, ["new"])
+    XCTAssertEqual(sender.names, [["old"]], "a return alone sends nothing")
+  }
+
+  /// What a no could not delete is not for this process, although the file can be
+  /// read.
+  func testAReturnDoesNotBringBackWhatCouldNotBeCleared() async {
+    sender.answers(.keep)
+    for couldBeRead in [true, false] {
+      h.disk[.eventQueue] = #"{"event_name":"old"}"# + "\n"
+      h.disk.failReads(of: .eventQueue, !couldBeRead)
+      await h.open()
+      h.disk.failReads(of: .eventQueue, false)
+      h.disk.failDeletes(of: .eventQueue)
+      let before = sender.batches.count
+      await h.core { try? $0.queue.clear() }
+      await h.becameActive()
+      await add("lost")
+      XCTAssertEqual(sender.batches.count, before)
+      XCTAssertEqual(saved, ["old"])
+      h.disk.failDeletes(of: .eventQueue, false)
+      await h.relaunch()
+    }
   }
 
   func testAnEventThatCannotBeWrittenIsSentAllTheSame() async {

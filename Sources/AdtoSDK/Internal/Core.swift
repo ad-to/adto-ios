@@ -72,6 +72,7 @@ final class Core {
     guard hasShownScreen else { return }
     if isCollecting { slots.install.foreground() }
     if readChoiceAgain(), isEnabled { collectWithSettings(.reread) }
+    queue.readAgain()
   }
 
   /// The settings come first, so that what the account chose holds from the

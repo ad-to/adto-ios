@@ -32,9 +32,11 @@ final class EventQueue {
   private enum Loading {
     case notYet
     case done
-    /// The file is there and can't be read. It is left alone, and this process
-    /// has no queue unless it is cleared.
-    case failed
+    /// The file is there and can't be read. It is left alone, and there is no queue
+    /// until it can be read or was cleared.
+    case unreadable
+    /// It should be gone and is still there. Nobody reads it again.
+    case notCleared
   }
 
   private unowned let core: Core
@@ -98,7 +100,8 @@ final class EventQueue {
   private func isLoaded() -> Bool {
     guard case .notYet = loading else { return loading == .done }
     guard let file = try? files.read(.eventQueue) ?? Data() else {
-      loading = .failed
+      loading = .unreadable
+      core.seams.log.debug("The saved events can't be read. Until they can, new events are dropped")
       return false
     }
     loading = .done
@@ -107,6 +110,14 @@ final class EventQueue {
       if let event = Json(text)?.object { append(text, event) }
     }
     return true
+  }
+
+  /// The app came back to the screen. A file that could not be read before may be
+  /// readable now.
+  func readAgain() {
+    guard loading == .unreadable else { return }
+    loading = .notYet
+    flush()
   }
 
   private static let space = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\u{FEFF}"))
@@ -118,7 +129,7 @@ final class EventQueue {
   func clear() throws {
     events = []
     // What is on the disk is not for this process, even when it stays there.
-    loading = .failed
+    loading = .notCleared
     try files.delete(.eventQueue)
     loading = .done
   }
