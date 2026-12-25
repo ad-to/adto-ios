@@ -296,7 +296,8 @@ public final class Adto: Sendable {
   ///
   /// Sends nothing, so it works with collection off too. It compares the app with the
   /// settings that the SDK last got from the server, and says so when there are none:
-  /// the SDK asks for them after the first screen.
+  /// the SDK asks for them after the first screen. When they are on their way this
+  /// waits for them, up to 2.5 seconds.
   public func diagnostics() async -> AdtoDiagnostics {
     await answer(from: line) { $0.core.diagnostics($1) }
       ?? AdtoDiagnostics(startErrors: [], warnings: ["The check was cancelled."])

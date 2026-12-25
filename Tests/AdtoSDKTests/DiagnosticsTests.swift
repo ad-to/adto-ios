@@ -147,6 +147,57 @@ final class DiagnosticsTests: XCTestCase {
     XCTAssertEqual(withoutAnAnswer, [Self.noSettings])
   }
 
+  /// The app asks right after its first screen. An app that has no settings yet must
+  /// not be told so when they come a moment later.
+  func testItWaitsForSettingsThatAreOnTheirWay() async throws {
+    let h = harness()
+    h.server.reply(to: "/api/v1/sdk-config", .wire("sdk-config", delayMs: 2_000))
+    await h.start(Self.config)
+    await h.sceneActive()
+    let call = h.call { await $0.diagnostics() }
+    await h.advance(1_999)
+    XCTAssertFalse(call.isDone)
+    await h.advance(1)
+    XCTAssertTrue(call.isDone)
+    let warnings = try await call.value().warnings
+    XCTAssertEqual(warnings, [])
+    XCTAssertEqual(h.server.requests(to: "/api/v1/sdk-config").count, 1, "it joined the one on its way")
+  }
+
+  /// The wait for the phone is a part of that time and adds nothing to it.
+  func testItDoesNotWaitLongerThanTheStartDoes() async throws {
+    let h = harness()
+    h.server.reply(to: "/api/v1/sdk-config", .wire("sdk-config", delayMs: 20_000))
+    await h.start(Self.config)
+    await h.sceneActive()
+    _ = h.device.hold(.appInfo)
+    let call = h.call { await $0.diagnostics() }
+    await h.advance(ServerSettings.firstWaitMs - 1)
+    XCTAssertFalse(call.isDone)
+    await h.advance(1)
+    XCTAssertTrue(call.isDone)
+    let warnings = try await call.value().warnings
+    XCTAssertEqual(warnings, [Self.noSettings])
+  }
+
+  func testANoEndsTheWaitForTheSettings() async throws {
+    let h = harness()
+    _ = h.server.holdAnswers(to: "/api/v1/sdk-config")
+    await h.start(Self.config)
+    await h.sceneActive()
+    let call = h.call { await $0.diagnostics() }
+    await h.settle()
+    XCTAssertFalse(call.isDone)
+    try await h.adto.setEnabled(false)
+    await h.settle()
+    XCTAssertTrue(call.isDone)
+    let warnings = try await call.value().warnings
+    XCTAssertEqual(warnings, [Self.noSettings])
+    // Asked after it, there is nothing to wait for.
+    let after = try await diagnostics(h).warnings
+    XCTAssertEqual(after, [Self.noSettings])
+  }
+
   /// With the settings of an earlier launch it needs neither consent nor a screen.
   func testAfterANoItStillCompares() async throws {
     let h = await opened()

@@ -31,12 +31,17 @@ final class Insight: InsightSlot {
     }
   }
 
-  /// Sends nothing: it compares with the settings that the SDK has. So it needs no
-  /// consent and no screen.
+  /// Sends nothing, so it needs no consent and no screen: it compares with the settings
+  /// that the SDK has. When a request for them is on its way it waits for that.
   func diagnostics(_ answer: Answer<AdtoDiagnostics>) {
-    let check = Diagnostics(core, isReleaseBuild: isReleaseBuild)
-    core.start { line in
-      let warnings = await check.warnings(line.seams)
+    let settings = core.serverSettings.runningRequest()
+    core.start { [isReleaseBuild] line in
+      let device = line.seams.device
+      let bundleID = await line.seams.within(Diagnostics.appInfoWaitMs) { await device.appInfo()?.bundleID }
+      // Its time runs since the call, so the wait before adds nothing to it.
+      await settings()
+      let check = await line.run { Diagnostics($0.core, isReleaseBuild: isReleaseBuild) }
+      let warnings = check.warnings(bundleID: bundleID, urlSchemes: device.urlSchemes())
       line.seams.log.debug("Diagnostics: \(check.state), \(warnings.count) warnings")
       answer.give(AdtoDiagnostics(startErrors: [], warnings: warnings))
     }

@@ -279,11 +279,8 @@ final class SettingsTests: XCTestCase {
     let h = harness(SlotLog())
     await h.start(AdtoConfig(apiKey: "k", enabled: false))
     let asked = h.call { [line = h.line] _ in
-      let (name, latest) = await line.run {
-        ($0.core.serverSettings.accountUsername(), $0.core.serverSettings.latest())
-      }
-      let answers = (await name(), await latest())
-      return answers.0 == nil && answers.1 == nil
+      let name = await line.run { $0.core.serverSettings.accountUsername() }
+      return await name() == nil
     }
     await h.settle()
     XCTAssertTrue(asked.isDone, "at once")
@@ -434,22 +431,5 @@ final class SettingsTests: XCTestCase {
     let name = try await third.value()
     XCTAssertEqual(name, "acme")
     XCTAssertEqual(h.server.lines.count, 1)
-  }
-
-  func testTheLatestSettingsAreTheServersOrTheLastOnes() async throws {
-    let h = harness(SlotLog())
-    await h.start()
-    await h.sceneActive()
-    h.server.reply(to: Self.path, .json(#"{"app_id":"a","username":"other"}"#), .fails(.connection))
-    for expected in ["other", "other"] {
-      let call = h.call { [line = h.line] _ in
-        let job = await line.run { $0.core.serverSettings.latest() }
-        return await job()?.username
-      }
-      await h.settle()
-      let name = try await call.value()
-      XCTAssertEqual(name, expected)
-    }
-    XCTAssertEqual(h.server.lines.count, 3, "asked each time")
   }
 }

@@ -1,5 +1,5 @@
 /// Compares the app with what the dashboard has about it, as far as the SDK knows
-/// that. Made on the line, and read beside it.
+/// that. Made on the line.
 struct Diagnostics: Sendable {
   /// How long the phone may take to tell the app's bundle ID. Without it that is not
   /// compared.
@@ -47,7 +47,7 @@ struct Diagnostics: Sendable {
   }
 
   /// What is wrong, in words for the developer of the app.
-  func warnings(_ seams: Seams) async -> [String] {
+  func warnings(bundleID: String?, urlSchemes: [String]) -> [String] {
     var warnings: [String] = []
     if isChoiceUnreadable {
       warnings.append("Collection is off: the saved choice could not be read.")
@@ -66,13 +66,11 @@ struct Diagnostics: Sendable {
       warnings.append(
         "A release build with a test environment key: its installs and events stay out of your live numbers.")
     }
-    let device = seams.device
-    let bundleID = await seams.within(Self.appInfoWaitMs) { await device.appInfo()?.bundleID }
     if let bundleID, let expected = settings.iosBundleID, !expected.isEmpty, expected != bundleID {
       warnings.append("The dashboard has bundle ID \(expected), this build is \(bundleID).")
     }
     if let scheme = settings.iosAppScheme, !scheme.isEmpty,
-      !device.urlSchemes().contains(where: { $0.lowercased() == scheme.lowercased() })
+      !urlSchemes.contains(where: { $0.lowercased() == scheme.lowercased() })
     {
       warnings.append("The URL scheme \"\(scheme)\" from the dashboard is not in Info.plist CFBundleURLTypes.")
     }
