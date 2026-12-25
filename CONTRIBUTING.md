@@ -11,11 +11,12 @@ Never report a security problem in public. Write to hello@adto.app with `SECURIT
 |---|---|
 | `Sources/AdtoSDK/` | The SDK, in Swift 6 language mode |
 | `Sources/AdtoSDK/Adto*.swift` | Everything public. `Adto` passes each call on to `Core` |
-| `Sources/AdtoSDK/Internal/` | `AdtoLine` runs the SDK's work in order, `Core` holds its state, answers for the choice about collection and starts the parts behind it. `Seams.swift` has the protocols for everything outside, `Slots.swift` those for the parts behind `Core`. `Waits.swift` has the waits that an opt-out ends, `AppStarts.swift` tells when the user sees the app. `Wire.swift` reads the server's answers |
+| `Sources/AdtoSDK/Internal/` | `AdtoLine` runs the SDK's work in order, `Core` holds its state, answers for the choice about collection and starts the parts behind it. `Seams.swift` has the protocols for everything outside, `Slots.swift` those for the parts behind `Core`. `Waits.swift` has the waits that an opt-out ends, `AppStarts.swift` tells when the user sees the app. `Wire.swift` reads the server's answers. `SDKMark.swift` tells whether another AdTo SDK has started in the same app |
 | `Sources/AdtoSDK/Network/` | `ApiClient` signs and sends requests, `ServerClock` corrects the phone's clock, `RetryPolicy` says what is sent again, `UrlSessionTransport` is the real network |
 | `Sources/AdtoSDK/Settings/` | The account's settings: the model, the saved copy and the request |
 | `Sources/AdtoSDK/Install/` | `InstallRegistrar` registers the install and says when it is tried again, `InstallStateStore` keeps how far that is, `InstallBody` says what is sent, `DevicePing` counts the active days |
 | `Sources/AdtoSDK/Events/` | `Telemetry` makes the events of the app's calls, with `EventMetadata` and `ScreenParams` for its values. `EventQueue` keeps them on the phone until they are sent, `EventSender` sends a batch |
+| `Sources/AdtoSDK/Insight/` | What the app can ask about: `AttributionRead` asks the server for the attribution, `Diagnostics` compares the app with the account's settings |
 | `Sources/AdtoSDK/Links/` | Which addresses are AdTo links, and which came twice. `LinkPipeline` takes a link from its arrival to the app and knows which one started it, `LinkDelivery` keeps the order and holds the newest link for the first listener. `ServerLinkReports` tells the server about a link and asks where it leads, behind the protocol `LinkReports`. `LinkApi` has the app's own calls about links |
 | `Sources/AdtoSDK/Device/` | The device layer. `DeviceAccess` is the protocol, `SystemDevice` the real phone, `DeviceValues` what several reports share |
 | `Sources/AdtoSDK/State/` | The SDK's files on the phone. `SdkStateStore` has the choice, the customer, the install id and the last link |
@@ -63,7 +64,9 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   release: GitHub also serves commits of forks, so look at that line in a review.
 - **Names on the phone never change:** the folder `adto`, the `.adto_*` files and the Keychain
   service `app.adto.sdk` with its entries. All AdTo SDKs use them. A renamed one counts existing
-  users as new installs.
+  users as new installs. The mark `ADTO_SDK` in the environment of the process stays too: the
+  second SDK in an app finds it and does not start. Two copies of this SDK in one app, linked into
+  two frameworks, have the same name, so the mark does not tell them apart.
 - **State belongs to the line.** `Core` and what is behind it run on `AdtoLine` only, one command
   after the other, and no command waits. What waits is a job (`Core.start`): it holds no state and
   comes back with `line.run`.
@@ -106,7 +109,8 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   on data that is too large stops early.
 - **The body of a request is made on the line, in the step that signs it** (`ApiCall.body`), so it
   carries the install id and the times of that moment.
-- **Logs and errors name nobody:** no link, id, key or value of the app.
+- **Logs and errors name nobody:** no link, id, key or value of the app. `diagnostics()` sends nothing.
+  Its answer goes to the app alone, so it can name a bundle ID, a URL scheme and a link domain.
 - **No test sleeps.** `Harness.settle` waits until nothing can go on, and `advance` lets time pass.
   A new `Task {}` is not seen by it, so the SDK starts jobs through `JobRunner` only.
 - **No test leaves this machine.** The real network is tested against `LocalServer`, not with a

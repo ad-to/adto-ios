@@ -56,8 +56,9 @@ final class EventQueue {
   }
 
   var count: Int { events.count }
-  /// Whether the last event given to `add` is kept: not while the file can't be read.
-  var isKeeping: Bool { loading == .done }
+  /// Whether the last event given to `add` is kept: not one that is too large, and none
+  /// while the file can't be read.
+  private(set) var isKeeping = false
 
   // MARK: - Keeping
 
@@ -67,6 +68,7 @@ final class EventQueue {
   /// - Parameter unlessRepeated: leaves out an `identify` that says the same as
   ///   the last one in the queue.
   func add(_ event: JsonObject, unlessRepeated: Bool = false) {
+    isKeeping = false
     var event = event
     if event["client_event_id"]?.string == nil { event["client_event_id"] = .string(UUID().uuidString.lowercased()) }
     let text = Json.object(event).text
@@ -76,6 +78,7 @@ final class EventQueue {
     guard isLoaded() else {
       return core.seams.log.debug("An event was dropped: the saved events can't be read")
     }
+    isKeeping = true
     if unlessRepeated, repeatsLastIdentify(event) { return }
     append(text, event)
     events.removeFirst(max(0, events.count - Self.maxEvents))

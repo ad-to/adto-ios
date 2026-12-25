@@ -16,7 +16,7 @@ final class InstallRegistrar: InstallSlot {
   private var isTrying = false
   /// No try will follow in this process, whatever happens. Only `recover` starts
   /// again.
-  private var isSettled = false
+  private(set) var isSettled = false
   /// The last try had no connection, so one that works again can start the next.
   private var hadNoConnection = false
   private var endedAtMs: Int64 = 0
