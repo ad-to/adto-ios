@@ -8,6 +8,7 @@ final class Core {
   unowned let line: AdtoLine
   let seams: Seams
   private(set) var slots = Slots()
+  let serverClock: ServerClock
 
   /// Nil until the app has started the SDK.
   private(set) var config: AdtoConfig?
@@ -17,6 +18,7 @@ final class Core {
   init(line: AdtoLine, wiring: Wiring) {
     self.line = line
     seams = line.seams
+    serverClock = ServerClock(clock: line.seams.clock)
     slots = wiring.slots(self)
   }
 
