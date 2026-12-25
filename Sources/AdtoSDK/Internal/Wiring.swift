@@ -8,7 +8,7 @@ struct Wiring: Sendable {
       install: InstallRegistrar(core),
       claims: NoClaims(),
       links: LinkPipeline(core, reports: ServerLinkReports(core)),
-      linkApi: NoLinkApi(),
+      linkApi: LinkApi(core),
       telemetry: Telemetry(core),
       insight: NoInsight()
     )
