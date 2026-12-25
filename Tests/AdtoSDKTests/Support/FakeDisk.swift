@@ -33,6 +33,15 @@ final class FakeDisk: StateFiles {
     set { state.withLock { $0.files[file] = newValue.map { Data($0.utf8) } } }
   }
 
+  /// The same with bytes that are not text.
+  func put(_ data: Data, in file: StateFile) { state.withLock { $0.files[file] = data } }
+  func data(in file: StateFile) -> Data? { state.withLock { $0.files[file] } }
+
+  /// The lines of the event queue.
+  var events: [JsonObject] {
+    (self[.eventQueue] ?? "").split(separator: "\n").compactMap { Json(String($0))?.object }
+  }
+
   /// Reading it fails until this is called with false, or the SDK writes it.
   func failReads(of file: StateFile, _ fails: Bool = true) {
     state.withLock { if fails { $0.unreadable.insert(file) } else { $0.unreadable.remove(file) } }

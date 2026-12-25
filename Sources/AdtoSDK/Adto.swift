@@ -16,10 +16,13 @@ public final class Adto: Sendable {
   }
 
   private let line: AdtoLine
+  private let starts: (any AppStarts)?
   private let state = Locked(State())
 
-  init(line: AdtoLine) {
+  /// - Parameter starts: nil when nothing tells the SDK that a screen was shown.
+  init(line: AdtoLine, starts: (any AppStarts)? = nil) {
     self.line = line
+    self.starts = starts
   }
 
   // MARK: - Start
@@ -28,6 +31,12 @@ public final class Adto: Sendable {
   /// or in the `init()` of your SwiftUI `App`. Returns at once and never throws;
   /// problems show in `diagnostics()`.
   public func initialize(_ config: AdtoConfig) {
+    initialize(config, wrapper: nil)
+  }
+
+  /// - Parameter wrapper: how an SDK that is built on this one names itself to the
+  ///   server, such as "flutter_adto/2.0.0".
+  func initialize(_ config: AdtoConfig, wrapper: String?) {
     var config = config
     // A key that was read from a file can end with a new line. The server signs
     // with the key alone.
@@ -42,10 +51,14 @@ public final class Adto: Sendable {
       }
       state.isStarted = true
       // Inside the lock: no other call may get into the queue before this one.
-      line.post { $0.core.start(config) }
+      line.post { $0.core.start(config, wrapper: wrapper) }
       return nil
     }
-    guard let problem else { return }
+    guard let problem else {
+      // After the start is in the queue: a screen before it would be for nobody.
+      starts?.observe(line)
+      return
+    }
     line.seams.log.warn(problem)
     line.post { $0.core.note(startError: problem) }
   }
@@ -100,7 +113,7 @@ public final class Adto: Sendable {
   /// has ended.
   public func logout() async {
     guard isStarted else { return }
-    _ = await answer(from: line) { $0.core.slots.telemetry.logout($1) }
+    _ = await answer(from: line) { $0.core.logout($1) }
   }
 
   /// Records a custom event.
@@ -267,6 +280,6 @@ public final class Adto: Sendable {
 @available(iOSApplicationExtension, unavailable)
 extension Adto {
   /// The SDK. There is one in every app.
-  public static let shared = Adto(line: AdtoLine(seams: .system))
+  public static let shared = Adto(line: AdtoLine(seams: .system), starts: SystemAppStarts())
 }
 #endif

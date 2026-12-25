@@ -55,6 +55,7 @@ final class FakeServer: Sendable {
     var answer: (@Sendable (Request) -> Reply?)?
     var answerHolds: [String: Hold] = [:]
     var startHolds: [String: Hold] = [:]
+    var connectionHolds: [String: Hold] = [:]
     var aheadMs: Int64 = 0
     var tellsTime = true
   }
@@ -99,6 +100,14 @@ final class FakeServer: Sendable {
     return hold
   }
 
+  /// Requests to the path have started, and nothing of them leaves the phone
+  /// until `release`.
+  func holdConnection(to path: String) -> Hold {
+    let hold = Hold()
+    state.withLock { $0.connectionHolds[path] = hold }
+    return hold
+  }
+
   /// How far the server's clock is ahead of the phone's. A phone that is an
   /// hour behind has a server that is an hour ahead.
   var aheadMs: Int64 {
@@ -117,6 +126,7 @@ final class FakeServer: Sendable {
   // MARK: - For the transport
 
   fileprivate func startHold(_ path: String) -> Hold? { state.withLock { $0.startHolds[path] } }
+  fileprivate func connectionHold(_ path: String) -> Hold? { state.withLock { $0.connectionHolds[path] } }
   fileprivate func answerHold(_ path: String) -> Hold? { state.withLock { $0.answerHolds[path] } }
   fileprivate func refused(_ request: Request) { state.withLock { $0.notSent.append(request.line) } }
 
@@ -177,22 +187,37 @@ struct FakeTransport: HttpTransport {
 
     await server.startHold(seen.path)?.wait()
     try checkAlive()
-    guard permit?.begin() ?? true else {
+    // As in the real one: a no stops it until its body leaves, or until the
+    // answer when it has none.
+    let withdrawn = Withdrawal()
+    guard permit?.begin(withdraw: { withdrawn.withdraw() }) ?? true else {
       server.refused(seen)
       return nil
     }
     let endMs = server.time.monoMs() + request.timeoutMs
-    let reply = server.receive(seen)
-    if let hold = server.answerHold(seen.path) { try await wait(until: endMs) { hold.add($0) } }
-    if reply.delayMs > 0 {
-      try await wait(until: endMs) { answer in _ = server.time.after(reply.delayMs) { answer.give(()) } }
+    if let hold = server.connectionHold(seen.path) {
+      try await wait(until: endMs, withdrawn) { hold.add($0) }
     }
+    guard request.body == nil ? !withdrawn.isWithdrawn : withdrawn.close() else {
+      server.refused(seen)
+      return nil
+    }
+    let reply = server.receive(seen)
+    if let hold = server.answerHold(seen.path) { try await wait(until: endMs, withdrawn) { hold.add($0) } }
+    if reply.delayMs > 0 {
+      try await wait(until: endMs, withdrawn) { answer in
+        _ = server.time.after(reply.delayMs) { answer.give(()) }
+      }
+    }
+    guard request.body != nil || withdrawn.close() else { return nil }
     if let failure = reply.failure { throw failure }
     return server.response(reply)
   }
 
   /// Waits for the network, but not longer than the request may take.
-  private func wait(until endMs: Int64, _ start: (Answer<Void>) -> Void) async throws(TransportException) {
+  private func wait(
+    until endMs: Int64, _ withdrawn: Withdrawal, _ start: (Answer<Void>) -> Void
+  ) async throws(TransportException) {
     let isTooLate = Locked(false)
     var timer: (any Cancellable)?
     let answer: Void? = await firstAnswer { answer in
@@ -200,16 +225,51 @@ struct FakeTransport: HttpTransport {
         isTooLate.withLock { $0 = true }
         answer.give(nil)
       }
+      withdrawn.end(answer)
       start(answer)
     }
     timer?.cancel()
     try checkAlive()
+    if withdrawn.isWithdrawn { return }
     if isTooLate.withLock({ $0 }) { throw TransportException(kind: .timeout, text: "timed out") }
     if answer == nil { throw TransportException(kind: .connection, text: "cancelled") }
   }
 
   private func checkAlive() throws(TransportException) {
     if !process.isAlive { throw TransportException(kind: .connection, text: "the app was closed") }
+  }
+}
+
+/// Whether a no still stops a request, and what waits for the network then.
+private final class Withdrawal: Sendable {
+  private let state = Locked((isOpen: true, isWithdrawn: false, waiting: Answer<Void>()))
+
+  var isWithdrawn: Bool { state.withLock { $0.isWithdrawn } }
+
+  func withdraw() {
+    let waiting: Answer<Void>? = state.withLock { state in
+      guard state.isOpen else { return nil }
+      state.isWithdrawn = true
+      return state.waiting
+    }
+    waiting?.give(nil)
+  }
+
+  /// From here on a no comes too late. False when it came before.
+  func close() -> Bool {
+    state.withLock { state in
+      state.isOpen = false
+      return !state.isWithdrawn
+    }
+  }
+
+  /// `answer` ends when the request is stopped.
+  func end(_ answer: Answer<Void>) {
+    let isWithdrawn = state.withLock { state in
+      state.waiting = answer
+      return state.isWithdrawn
+    }
+    if isWithdrawn { answer.give(nil) }
   }
 }
 

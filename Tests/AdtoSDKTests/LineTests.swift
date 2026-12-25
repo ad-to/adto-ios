@@ -187,7 +187,7 @@ final class LineTests: XCTestCase {
   // MARK: - Send permits
 
   private static let request = HttpRequest(
-    method: "POST", url: "https://api.adto.app/api/v1/events", headers: [], body: nil, timeoutMs: 10_000)
+    method: "POST", url: "https://api.adto.app/api/v1/events", headers: [], body: Data("{}".utf8), timeoutMs: 10_000)
 
   /// Sends as every report of the SDK does.
   private func startReport(_ h: Harness) {
@@ -237,7 +237,21 @@ final class LineTests: XCTestCase {
     XCTAssertEqual(h.server.lines, ["POST /api/v1/events"])
   }
 
-  func testARequestThatHasBegunCountsAsSent() async throws {
+  /// It has started and waits for its connection when the no comes.
+  func testANoStopsARequestThatIsStillConnecting() async throws {
+    let h = Harness()
+    await h.start()
+    let connection = h.server.holdConnection(to: "/api/v1/events")
+    startReport(h)
+    await h.settle()
+    try await h.adto.setEnabled(false)
+    connection.release()
+    await h.settle()
+    XCTAssertEqual(h.server.lines, [])
+    XCTAssertEqual(h.server.notSent, ["POST /api/v1/events"])
+  }
+
+  func testARequestThatHasLeftCountsAsSent() async throws {
     let h = Harness()
     await h.start()
     let answers = h.server.holdAnswers(to: "/api/v1/events")
@@ -264,16 +278,16 @@ final class LineTests: XCTestCase {
   func testExactlyOneOfStartAndNoWins() async {
     for _ in 0..<2_000 {
       let permit = SendPermit()
-      async let first = Task.detached { permit.begin() }.value
+      async let first = Task.detached { permit.begin(withdraw: {}) }.value
       async let revoked: Void = Task.detached { permit.revoke() }.value
       let hasBegun = await first
       await revoked
-      XCTAssertFalse(permit.begin(), "at most one request for each permit")
+      XCTAssertFalse(permit.begin(withdraw: {}), "at most one request for each permit")
       _ = hasBegun
     }
     let permit = SendPermit()
     permit.revoke()
-    XCTAssertFalse(permit.begin())
+    XCTAssertFalse(permit.begin(withdraw: {}))
   }
 
   // MARK: - Timers

@@ -192,6 +192,22 @@ final class AdtoTests: XCTestCase {
     XCTAssertEqual(log.entries, ["off", "on yes"])
   }
 
+  /// The state forgot the customer with the no, so there is nothing to do. The call
+  /// still ends.
+  func testALogoutUnderANoEndsAtOnce() async throws {
+    let log = SlotLog()
+    let h = Harness(wiring: log.wiring)
+    await h.open()
+    for enabled in [false, true] {
+      try await h.adto.setEnabled(enabled)
+      log.empty()
+      let logout = h.call { await $0.logout() }
+      await h.settle()
+      XCTAssertTrue(logout.isDone)
+      XCTAssertEqual(log.entries, enabled ? ["logout"] : [])
+    }
+  }
+
   func testAnAppThatStartsOffWaitsForAYes() async throws {
     let log = SlotLog()
     let h = Harness(wiring: log.wiring)

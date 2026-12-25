@@ -102,8 +102,8 @@ final class ServerSettings {
   }
 
   private static func request(_ line: AdtoLine, generation: Int) async -> SdkSettings? {
-    let device = line.seams.device
-    let bundleID = await line.seams.within(appInfoWaitMs) { await device.appInfo() }?.bundleID
+    let appInfo = await line.run { $0.core.device.appInfo(generation: generation) }
+    let bundleID = await line.seams.within(appInfoWaitMs, appInfo)?.bundleID
     let query = bundleID.map { "?package=\(UrlText.queryComponent($0))" } ?? ""
     let call = ApiCall(method: .get, path: "/api/v1/sdk-config\(query)", origin: .sdk(generation: generation))
     do throws(AdtoError) {

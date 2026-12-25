@@ -1,0 +1,4 @@
+# behaviour-cases.json and README.md are exact copies of the files in
+# test/behaviour/ of flutter_adto at this commit. Never edit them here: a case
+# that is wrong is fixed there and copied again.
+e759b7f98e99a9d1a14b127af2002c4a010f872a

@@ -20,11 +20,24 @@ struct TestApp: App {
   #if DEBUG
   /// What the SDK sees when an app starts it as early as SwiftUI allows.
   @MainActor static private(set) var launchInfoInInit: LaunchInfo?
+  /// What iOS reports after that, in order.
+  @MainActor static private(set) var reportsOfTheStart: [String] = []
+
+  @MainActor private static func watchTheStart() {
+    for (name, report) in [
+      (UIScene.didActivateNotification, "scene"), (UIApplication.didBecomeActiveNotification, "app"),
+    ] {
+      NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in
+        MainActor.assumeIsolated { reportsOfTheStart.append(report) }
+      }
+    }
+  }
   #endif
 
   init() {
     #if DEBUG
     Self.launchInfoInInit = SystemDevice().launchInfo()
+    Self.watchTheStart()
     #endif
     Adto.shared.initialize(Start.config)
   }

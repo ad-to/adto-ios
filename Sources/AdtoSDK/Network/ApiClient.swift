@@ -21,7 +21,10 @@ struct ApiCall: Sendable {
   var method: Method
   /// From `/api/v1` on, with the query. `UrlText` encodes its values.
   var path: String
-  var body: JsonObject?
+  /// Made on the line, in the step that signs it, and once more for a second
+  /// request. So what it says about the install or the customer is true when it
+  /// leaves.
+  var body: (@Sendable (Core) -> JsonObject)?
   var origin: Origin
   /// For the whole call, a second request after a clock refusal included.
   var timeoutMs = ApiCall.timeoutMs
@@ -48,16 +51,14 @@ struct ApiClient: Sendable {
   func send(_ call: ApiCall) async throws(TransportException) -> HttpResponse? {
     let clock = line.seams.clock
     let endMs = clock.monoMs() + call.timeoutMs
-    let body = call.body.map { Json.object($0).data }
-
-    guard let first = try await attempt(call, body: body, timeoutMs: call.timeoutMs) else { return nil }
+    guard let first = try await attempt(call, timeoutMs: call.timeoutMs) else { return nil }
     guard call.isSigned, call.isSentAgain, ServerClock.isRefusal(first.response) else { return first.response }
     // The server did nothing with it. Signed on the time it has just told, the
     // call can work; if it told nothing new, it would only be refused again.
     let offsetMs = await line.run { $0.core.serverClock.offsetMs }
     let leftMs = endMs - clock.monoMs()
     guard abs(offsetMs - first.offsetMs) >= ServerClock.minGapMs, leftMs > 0 else { return first.response }
-    return try await attempt(call, body: body, timeoutMs: leftMs)?.response
+    return try await attempt(call, timeoutMs: leftMs)?.response
   }
 
   /// The JSON of an answer with one of the statuses in `accepts`; `.null` when
@@ -109,9 +110,9 @@ struct ApiClient: Sendable {
   }
 
   private func attempt(
-    _ call: ApiCall, body: Data?, timeoutMs: Int64
+    _ call: ApiCall, timeoutMs: Int64
   ) async throws(TransportException) -> (response: HttpResponse, offsetMs: Int64)? {
-    guard let prepared = await line.run({ $0.core.prepare(call, body: body, timeoutMs: timeoutMs) }) else { return nil }
+    guard let prepared = await line.run({ $0.core.prepare(call, timeoutMs: timeoutMs) }) else { return nil }
     let result: Result<HttpResponse?, TransportException>
     do throws(TransportException) {
       result = .success(try await line.seams.transport.send(prepared.request, permit: prepared.permit))
@@ -129,18 +130,19 @@ struct ApiClient: Sendable {
 extension Core {
   /// Makes and signs a request. On the line, so nothing can change between the
   /// check of consent, the signature and the permit.
-  fileprivate func prepare(_ call: ApiCall, body: Data?, timeoutMs: Int64) -> ApiClient.Prepared? {
+  fileprivate func prepare(_ call: ApiCall, timeoutMs: Int64) -> ApiClient.Prepared? {
     guard let config else { return nil }
     var permit: SendPermit?
     if case .sdk(let generation) = call.origin {
       permit = self.permit(for: generation)
       if permit == nil { return nil }
     }
+    let body = call.body.map { Json.object($0(self)).data }
     var headers: [(name: String, value: String)] = []
     if body != nil { headers.append(("Content-Type", "application/json")) }
     if call.isSigned {
       headers.append(("Authorization", "Bearer \(config.apiKey)"))
-      headers.append(("x-adto-sdk", SDKVersion.identity))
+      headers.append(("x-adto-sdk", identity))
       headers += Signature.headers(apiKey: config.apiKey, body: body, timeMs: serverClock.nowMs)
     }
     headers.append(("User-Agent", SDKVersion.identity))

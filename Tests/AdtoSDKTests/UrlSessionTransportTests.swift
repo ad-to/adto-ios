@@ -21,7 +21,7 @@ final class UrlSessionTransportTests: XCTestCase {
     XCTAssertEqual(response?.body, Data(#"{"ok":"é"}"#.utf8))
     XCTAssertEqual(response?.headers["x-request-id"], "r-1")
     XCTAssertEqual(response?.headers["date"], "Fri, 25 Dec 2026 12:00:00 GMT")
-    XCTAssertFalse(permit.begin(), "the permit was used")
+    XCTAssertFalse(permit.isOpen, "the permit was used")
 
     let seen = try XCTUnwrap(server.requests.first)
     XCTAssertEqual(server.requests.count, 1)
@@ -127,7 +127,7 @@ final class UrlSessionTransportTests: XCTestCase {
     config.baseUrl = server.url
     Adto(line: line).initialize(config)
     let call = ApiCall(
-      method: .post, path: "/api/v1/app-opens", body: ["slug": .string("s")], origin: .sdk(generation: 0))
+      method: .post, path: "/api/v1/app-opens", body: { _ in ["slug": .string("s")] }, origin: .sdk(generation: 0))
     // The start is in the queue, and a job does not wait for the queue.
     _ = await result(on: line) { $0.core.isEnabled }
     let json = try await ApiClient(line).json(call, failure: "Failed")
@@ -149,7 +149,8 @@ final class UrlSessionTransportTests: XCTestCase {
     let server = try await LocalServer { _, _ in .silence }
     let began = SystemClock().monoMs()
     let error = await failure(request("\(server.url)/a", timeoutMs: 300))
-    XCTAssertEqual(error, .timedOut)
+    // The system has the same limit and can be first, with its own text.
+    XCTAssertEqual(error?.kind, .timeout)
     XCTAssertTrue((300..<5_000).contains(SystemClock().monoMs() - began))
     XCTAssertEqual(server.requests.count, 1)
   }
@@ -202,6 +203,83 @@ final class UrlSessionTransportTests: XCTestCase {
     XCTAssertEqual(server.connections, 1)
   }
 
+  /// On a slow network a request can wait for seconds until it is connected. A no
+  /// in that time stops it, and it counts as not sent.
+  func testANoStopsARequestThatIsStillConnecting() async throws {
+    for (method, body) in [("POST", "{}"), ("GET", nil)] {
+      let server = try await LocalServer(holdsTLS: true) { _, _ in .silence }
+      let permit = SendPermit()
+      let sent = Task { [request = request("https://127.0.0.1:\(server.port)/a", method: method, body: body)] in
+        try await UrlSessionTransport().send(request, permit: permit)
+      }
+      try await until { server.handshakes == 1 }
+      XCTAssertFalse(permit.isOpen, "the request has begun")
+      permit.revoke()
+      let response = try await limited(seconds: 5) { try await sent.value }
+      XCTAssertNil(response, method)
+      try await until { server.closed == 1 }
+    }
+  }
+
+  /// The server has it and may have counted it, so its answer matters.
+  func testANoLeavesARequestAloneWhoseBodyHasArrived() async throws {
+    let answers = Hold()
+    let server = try await LocalServer { _, _ in .later(answers, .http("200 OK", [], "counted")) }
+    let permit = SendPermit()
+    let sent = Task { [request = request("\(server.url)/a", method: "POST", body: "{}")] in
+      try await UrlSessionTransport().send(request, permit: permit)
+    }
+    try await until { server.requests.count == 1 }
+    // The system says a moment later that the body has left.
+    try await Task.sleep(nanoseconds: 100_000_000)
+    permit.revoke()
+    answers.release()
+    let response = try await limited { try await sent.value }
+    XCTAssertEqual(response?.body, Data("counted".utf8))
+  }
+
+  /// It has no body that could be on its way, so it is stopped until the answer
+  /// comes.
+  func testANoStopsARequestWithoutABodyThatHasNoAnswerYet() async throws {
+    let server = try await LocalServer { _, _ in .silence }
+    let permit = SendPermit()
+    let sent = Task { [request = request("\(server.url)/a")] in
+      try await UrlSessionTransport().send(request, permit: permit)
+    }
+    try await until { server.requests.count == 1 }
+    permit.revoke()
+    let response = try await limited(seconds: 5) { try await sent.value }
+    XCTAssertNil(response)
+    try await until { server.closed == 1 }
+  }
+
+  /// Then the server has it, body or not.
+  func testANoLeavesARequestAloneWhoseAnswerHasBegun() async throws {
+    let rest = Hold()
+    // Without a type the system waits for more before it passes the start on.
+    let start = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 7\r\nConnection: close\r\n\r\ncou"
+    let server = try await LocalServer { _, _ in .begun(rest, start: start, rest: "nted") }
+    let permit = SendPermit()
+    let sent = Task { [request = request("\(server.url)/a")] in
+      try await UrlSessionTransport().send(request, permit: permit)
+    }
+    try await until { rest.waiting == 1 }
+    // The start of the answer needs a moment to get here.
+    try await Task.sleep(nanoseconds: 200_000_000)
+    permit.revoke()
+    rest.release()
+    let response = try await limited { try await sent.value }
+    XCTAssertEqual(response?.body, Data("counted".utf8))
+  }
+
+  func testANoAfterTheEndChangesNothing() async throws {
+    let server = try await LocalServer { _, _ in .http("200 OK") }
+    let permit = SendPermit()
+    let response = try await UrlSessionTransport().send(request("\(server.url)/a"), permit: permit)
+    permit.revoke()
+    XCTAssertEqual(response?.status, 200)
+  }
+
   func testACancelledRequestEndsAtOnce() async throws {
     let server = try await LocalServer { _, _ in .silence }
     let sent = Task { [url = server.url] in await failure(request("\(url)/a", timeoutMs: 60_000)) }
@@ -229,7 +307,7 @@ final class UrlSessionTransportTests: XCTestCase {
     sent.cancel()
     let error = try await limited { await sent.value }
     XCTAssertEqual(error, .cancelled)
-    XCTAssertTrue(permit.begin(), "it was not used")
+    XCTAssertTrue(permit.isOpen, "it was not used")
     XCTAssertEqual(server.connections, 0)
   }
 

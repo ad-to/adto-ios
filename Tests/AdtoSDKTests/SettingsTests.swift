@@ -30,7 +30,7 @@ final class SettingsTests: XCTestCase {
     answers.release()
     await h.settle()
     XCTAssertEqual(log.entries, ["on screen", "linksReady"])
-    XCTAssertEqual(h.time.timersMs, [], "no wait is left")
+    XCTAssertEqual(h.time.timersMs, [EventQueue.flushIntervalMs], "no wait is left")
     let name = await username(h)
     XCTAssertEqual(name, "acme")
   }

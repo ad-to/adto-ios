@@ -19,13 +19,15 @@ protocol InstallSlot: AnyObject {
   /// Collection is on and a screen was shown: register the install if that is
   /// still open, and count the day.
   func collectionOn(_ cause: CollectionCause)
-  /// Part of the opt-out command. Ends timers and waits, not the job that has
-  /// to write down how its try ended.
+  /// Part of the opt-out command, which runs again at each return to the app while
+  /// a no could not be saved: so this can come more than once. Ends timers and
+  /// waits, not the job that has to write down how its try ended.
   func collectionOff()
-  /// The app came back to the screen.
+  /// The app came back to the screen, while collection is on.
   func foreground()
 
-  /// From memory. Nil until the server has answered, now or in an earlier launch.
+  /// What this part knows of the server's id, for when `SdkStateStore.installID`
+  /// has none. Nil until the server has answered, now or in an earlier launch.
   var installID: String? { get }
   /// This process registered the install, so late answers are on their way here.
   var registeredThisProcess: Bool { get }
@@ -35,8 +37,9 @@ protocol InstallSlot: AnyObject {
 
   /// Tries again now if a try is due, or in any case with `force`.
   func retry(force: Bool)
-  /// The server no longer knows this install.
-  func recover()
+  /// The server no longer knows the install with this id, which a batch of events
+  /// named. The answer can come late: do nothing when the install no longer has it.
+  func recover(_ refusedID: String)
   /// Ends when events can carry the install id, or when it took too long.
   func beforeEvents(generation: Int) -> Job<Void>
 }
@@ -57,7 +60,8 @@ protocol ClaimsSlot: AnyObject {
   func signals(isRecovery: Bool, generation: Int) -> Job<InstallSignals>
   /// The server answered the install.
   func afterRegistered(_ install: AdtoInstall, generation: Int)
-  /// A later launch, after its first screen.
+  /// A later launch, after its first screen. Not called when this one registered the
+  /// install.
   func lateClaimAtStart(generation: Int)
   /// Part of the opt-out command.
   func collectionOff()
@@ -97,6 +101,7 @@ protocol LinkSlot: AnyObject {
   func collectionOn(_ cause: CollectionCause)
   /// Part of the opt-out command.
   func collectionOff()
+  /// Can come before anything else: an app can listen before it starts the SDK.
   func listenerAdded(_ id: Listeners<AdtoLinkClick>.ID)
   /// Answers when the launch link is known.
   func initialLink(_ answer: Answer<AdtoLinkClick>)
@@ -122,12 +127,14 @@ enum BatchOutcome: Sendable {
 /// The customer and what they do in the app.
 protocol TelemetrySlot: AnyObject {
   func identify(_ user: AdtoUser)
-  /// Forgets the customer at once. Answers when what is queued was sent.
+  /// The state has forgotten the customer already. Answers when what is queued was
+  /// sent. Not called under a no.
   func logout(_ done: Answer<Void>)
   func trackEvent(_ name: String, data: [String: AdtoValue])
   func trackConversion(_ conversion: AdtoConversion)
   func trackScreenView(_ name: String, params: [String: AdtoValue])
-  /// Sends one batch of the queue. The events are as they were queued.
+  /// Sends one batch of the queue. The events are as they were queued. See
+  /// `Core.sendEvents`.
   func sendBatch(_ events: [JsonObject], generation: Int) -> Job<BatchOutcome>
   /// Part of the opt-out command.
   func collectionOff()
@@ -145,7 +152,7 @@ struct Slots {
   var claims: any ClaimsSlot = NoClaims()
   var links: any LinkSlot = NoLinks()
   var linkApi: any LinkApiSlot = NoLinkApi()
-  var telemetry: any TelemetrySlot = NoTelemetry()
+  var telemetry: any TelemetrySlot
   var insight: any InsightSlot = NoInsight()
 }
 
@@ -161,7 +168,7 @@ final class NoInstall: InstallSlot {
   var registeredThisProcess: Bool { false }
   func registeredBefore() -> Job<Bool> { { false } }
   func retry(force: Bool) {}
-  func recover() {}
+  func recover(_ refusedID: String) {}
   func beforeEvents(generation: Int) -> Job<Void> { {} }
 }
 
@@ -194,13 +201,20 @@ final class NoLinkApi: LinkApiSlot {
   }
 }
 
+/// Queues nothing. Another AdTo SDK that the app used before can have left events
+/// on the phone, and those are sent.
 final class NoTelemetry: TelemetrySlot {
+  private unowned let core: Core
+  init(_ core: Core) { self.core = core }
+
   func identify(_ user: AdtoUser) {}
-  func logout(_ done: Answer<Void>) { done.give(()) }
+  func logout(_ done: Answer<Void>) { core.flush(done) }
   func trackEvent(_ name: String, data: [String: AdtoValue]) {}
   func trackConversion(_ conversion: AdtoConversion) {}
   func trackScreenView(_ name: String, params: [String: AdtoValue]) {}
-  func sendBatch(_ events: [JsonObject], generation: Int) -> Job<BatchOutcome> { { .keep } }
+  func sendBatch(_ events: [JsonObject], generation: Int) -> Job<BatchOutcome> {
+    core.sendEvents(events, generation: generation)
+  }
   func collectionOff() {}
 }
 

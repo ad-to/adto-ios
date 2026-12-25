@@ -38,7 +38,9 @@ struct TransportException: Error, Equatable {
 protocol HttpTransport: Sendable {
   /// One request in, one answer out, whatever its status is.
   ///
-  /// - Returns: nil when the permit was revoked. Then nothing was sent.
+  /// - Returns: nil when the permit was revoked in time. Then it was not sent.
+  ///   In rare cases the server has it all the same, so a second try needs the same
+  ///   attempt id.
   func send(_ request: HttpRequest, permit: SendPermit?) async throws(TransportException) -> HttpResponse?
 }
 
@@ -47,31 +49,44 @@ protocol HttpTransport: Sendable {
 /// The line decides whether a request may go, and the request starts a moment
 /// later on another thread. An opt-out can finish in between. So the transport
 /// asks once more, directly before it starts, and the opt-out revokes every
-/// permit: exactly one of the two wins. A request that has begun counts as sent.
+/// permit: exactly one of the two wins.
+///
+/// A request that has begun can still wait for its connection, for seconds on a
+/// slow network. So the opt-out also takes back what has not left the phone; what
+/// has left counts as sent, and its answer is used.
 final class SendPermit: Sendable {
   private enum State {
     case open
-    case begun
+    case begun(withdraw: @Sendable () -> Void)
     case revoked
   }
 
   private let state = Locked(State.open)
 
   /// True once, unless the permit was revoked first.
-  func begin() -> Bool {
-    move(to: .begun)
+  ///
+  /// - Parameter withdraw: stops the request if nothing of it has left yet. Called
+  ///   at most once, on any thread, and maybe before the request has started.
+  func begin(withdraw: @escaping @Sendable () -> Void) -> Bool {
+    state.withLock { state in
+      guard case .open = state else { return false }
+      state = .begun(withdraw: withdraw)
+      return true
+    }
   }
 
   func revoke() {
-    _ = move(to: .revoked)
+    let withdraw: (@Sendable () -> Void)? = state.withLock { state in
+      defer { state = .revoked }
+      if case .begun(let withdraw) = state { return withdraw }
+      return nil
+    }
+    withdraw?()
   }
 
-  private func move(to next: State) -> Bool {
-    state.withLock { state in
-      guard case .open = state else { return false }
-      state = next
-      return true
-    }
+  /// Not used and not revoked.
+  var isOpen: Bool {
+    state.withLock { if case .open = $0 { true } else { false } }
   }
 }
 
