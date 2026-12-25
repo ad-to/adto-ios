@@ -163,17 +163,33 @@ final class InstallRetryTests: XCTestCase {
 
   /// The sign-in page of a Wi-Fi network also answers with 200.
   func testAnAnswerThatIsNotFromTheServerCountsAsNoConnection() async {
+    for status in [200, 302, 403, 404, 503] {
+      let h = Harness()
+      h.server.tellsTime = false
+      set([.json("<html>sign in</html>", status: status)], h)
+      await h.open()
+      await h.advance(1_000)
+      XCTAssertEqual(h.server.installs.count, 2, "\(status)")
+      XCTAssertEqual(h.savedInstall?["last_error"], .string("connection"), "\(status)")
+      h.server.tellsTime = true
+      set([Self.ok], h)
+      await h.advance(30_000)
+      XCTAssertEqual(h.savedInstall?["status"], .string("tracked"), "\(status)")
+    }
+  }
+
+  /// What stands before the server can ask for a wait too.
+  func testARetryAfterCountsWhoeverSaysIt() async {
     let h = Harness()
     h.server.tellsTime = false
-    set([.json("<html>sign in</html>")], h)
+    var reply = FakeServer.Reply.json("busy", status: 503)
+    reply.headers["retry-after"] = "45"
+    set([reply, Self.ok], h)
     await h.open()
-    await h.advance(1_000)
+    await h.advance(44_999)
+    XCTAssertEqual(h.server.installs.count, 1)
+    await h.advance(1)
     XCTAssertEqual(h.server.installs.count, 2)
-    XCTAssertEqual(h.savedInstall?["last_error"], .string("connection"))
-    h.server.tellsTime = true
-    set([Self.ok], h)
-    await h.advance(30_000)
-    XCTAssertEqual(h.savedInstall?["status"], .string("tracked"))
   }
 
   func testARegistrationThatWasRefusedForItsTimeIsSentWithTheRightOne() async {

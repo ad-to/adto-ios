@@ -277,16 +277,18 @@ private struct InstallTry: Sendable {
     }
     guard let response else { return .failed(.interrupted, retryAfterMs: nil) }
     let json = Json(response.body)?.object
+    // The server puts its id on every answer. One without it is from something in
+    // between, such as the sign-in page of a Wi-Fi network.
+    let isFromServer = response.headers["x-request-id"] != nil
     guard (200..<300).contains(response.status) else {
       let nowMs = await line.run { $0.core.serverClock.nowMs }
       return .failed(
-        .http(response.status, serverCode: json?["error"]?.object?["code"]?.string),
+        isFromServer
+          ? .http(response.status, serverCode: json?["error"]?.object?["code"]?.string) : .transport(.connection),
         retryAfterMs: RetryPolicy.retryAfterMs(response.headers["retry-after"], nowMs: nowMs))
     }
     guard let json, let id = json["install_id"]?.string, !id.isEmpty else {
-      // Without the server's id on it, the answer is from something in between, such
-      // as the sign-in page of a Wi-Fi network.
-      return .failed(response.headers["x-request-id"] == nil ? .transport(.connection) : .other, retryAfterMs: nil)
+      return .failed(isFromServer ? .other : .transport(.connection), retryAfterMs: nil)
     }
     return .registered(AdtoInstall(json), id: id)
   }
