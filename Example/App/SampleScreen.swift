@@ -51,11 +51,15 @@ struct SampleScreen: View {
           Button("Referral link", action: sample.createReferralLink)
           Button("First link", action: sample.showInitialLink)
         }
-        row {
-          Button("Resolve", action: sample.resolveLink)
-          Button("Handle in app", action: sample.handleLink)
-          Button("Copy", action: sample.copyLink)
-          Button("Browser", action: sample.openLinkInBrowser)
+        Group {
+          row {
+            Button("Copy", action: sample.copyLink)
+            Button("Browser", action: sample.openLinkInBrowser)
+          }
+          row {
+            Button("Handle in app", action: sample.handleLink)
+            Button("Resolve", action: sample.resolveLink)
+          }
         }
         .disabled(sample.link.isEmpty)
       }
@@ -64,8 +68,8 @@ struct SampleScreen: View {
         row {
           Button("Current install", action: sample.showCurrentInstall)
           Button("Attribution", action: sample.showAttribution)
-          Button("Diagnostics", action: sample.showDiagnostics)
         }
+        row { Button("Diagnostics", action: sample.showDiagnostics) }
       }
 
       Section {

@@ -125,7 +125,7 @@ final class Sample {
   func resolveLink() {
     run("resolveLink") {
       let host = ".adto.app"
-      guard let url = URL(string: self.link), let from = url.host, from.hasSuffix(host),
+      guard let url = URL(string: self.link), let from = url.host?.lowercased(), from.hasSuffix(host),
         let slug = url.pathComponents.dropFirst().first
       else { return ["Not https://<username>.adto.app/<slug>: \(self.link)"] }
       return Describe.resolution(
