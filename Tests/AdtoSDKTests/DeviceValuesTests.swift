@@ -133,4 +133,35 @@ final class DeviceValuesTests: XCTestCase {
     XCTAssertNil(cancelled.id)
     XCTAssertEqual(cancelled.added, [])
   }
+
+  // MARK: - Phone
+
+  /// The form in which a web page's language reaches the server too.
+  func testLanguage() {
+    let cases: [String: String?] = [
+      "en-US": "en_US", "en": "en", "zh-Hans-CN": "zh_Hans_CN", "ZH-hant-tw": "zh_Hant_TW", "es-419": "es_419",
+      "iw-IL": "he_IL", "in": "id", "de-DD": "de_DE", "de_DE": "de_DE", "ar-AE-u-nu-latn": "ar_AE",
+      "": nil, "x": nil, "12-DE": nil, "Deutsch und so": nil,
+    ]
+    for (tag, text) in cases { XCTAssertEqual(PhoneLanguage.text(tag), text, tag) }
+  }
+
+  func testHardware() {
+    XCTAssertEqual(
+      Hardware(model: "iPad14,1", deviceName: "iPad", isPhysical: true),
+      Hardware(model: "iPad14,1", manufacturer: "Apple", kind: .tablet, cpu: "arm64", isPhysical: true))
+    XCTAssertEqual(Hardware(model: nil, deviceName: "iPhone", isPhysical: false).kind, .phone)
+  }
+
+  func testScreen() {
+    XCTAssertEqual(
+      Screen(points: CGSize(width: 393, height: 852), scale: 3), Screen(widthPx: 1179, heightPx: 2556, density: 3))
+    // Rounded, never cut off.
+    XCTAssertEqual(Screen(points: CGSize(width: 360.6, height: 780.3), scale: 1)?.widthPx, 361)
+    for (size, scale) in [
+      (CGSize.zero, 3.0), (CGSize(width: 1, height: CGFloat.infinity), 1), (CGSize(width: 9, height: 9), 0),
+    ] {
+      XCTAssertNil(Screen(points: size, scale: scale))
+    }
+  }
 }

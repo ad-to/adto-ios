@@ -15,47 +15,40 @@ final class StateDirectory: StateFiles {
   /// use instead: a saved "no" would not be found there.
   let folder: URL?
   private let excludeFromBackup: @Sendable (String) -> Bool
-  private let queue = DispatchQueue(label: "app.adto.sdk.state", qos: .userInitiated)
 
   init(parent: URL?, excludeFromBackup: @escaping @Sendable (String) -> Bool) {
     folder = parent?.appendingPathComponent(Self.name, isDirectory: true)
     self.excludeFromBackup = excludeFromBackup
   }
 
-  func read(_ file: StateFile) async throws -> Data? {
-    try await inOrder { [self] in
-      do {
-        return try Data(contentsOf: url(of: file))
-      } catch CocoaError.fileReadNoSuchFile {
-        return nil
-      }
+  func read(_ file: StateFile) throws -> Data? {
+    do {
+      return try Data(contentsOf: url(of: file))
+    } catch CocoaError.fileReadNoSuchFile {
+      return nil
     }
   }
 
-  func write(_ data: Data, to file: StateFile) async throws {
-    try await inOrder { [self] in
-      let target = try url(of: file)
-      let temporary = temporaryURL(of: target)
-      try prepareFolder()
-      // Protection is given when a file is made, so don't reuse an old one.
-      try removeIfThere(temporary)
-      try data.write(to: temporary, options: .completeFileProtectionUntilFirstUserAuthentication)
-      // On disk before it takes the place of the old file: a phone that turns
-      // off now keeps the old one or the new one, never half of one.
-      let handle = try FileHandle(forWritingTo: temporary)
-      defer { try? handle.close() }
-      try handle.synchronize()
-      guard rename(temporary.path, target.path) == 0 else { throw POSIXError.last }
-    }
+  func write(_ data: Data, to file: StateFile) throws {
+    let target = try url(of: file)
+    let temporary = temporaryURL(of: target)
+    try prepareFolder()
+    // Protection is given when a file is made, so don't reuse an old one.
+    try removeIfThere(temporary)
+    try data.write(to: temporary, options: .completeFileProtectionUntilFirstUserAuthentication)
+    // On disk before it takes the place of the old file: a phone that turns off
+    // now keeps the old one or the new one, never half of one.
+    let handle = try FileHandle(forWritingTo: temporary)
+    defer { try? handle.close() }
+    try handle.synchronize()
+    guard rename(temporary.path, target.path) == 0 else { throw POSIXError.last }
   }
 
-  func delete(_ file: StateFile) async throws {
-    try await inOrder { [self] in
-      let target = try url(of: file)
-      // What an interrupted write left has the same content.
-      try removeIfThere(temporaryURL(of: target))
-      try removeIfThere(target)
-    }
+  func delete(_ file: StateFile) throws {
+    let target = try url(of: file)
+    // What an interrupted write left has the same content.
+    try removeIfThere(temporaryURL(of: target))
+    try removeIfThere(target)
   }
 
   private func url(of file: StateFile) throws -> URL {
@@ -81,12 +74,6 @@ final class StateDirectory: StateFiles {
   private func removeIfThere(_ url: URL) throws {
     guard unlink(url.path) != 0, errno != ENOENT else { return }
     throw POSIXError.last
-  }
-
-  private func inOrder<Value: Sendable>(_ work: @escaping @Sendable () throws -> Value) async throws -> Value {
-    try await withCheckedThrowingContinuation { waiter in
-      queue.async { waiter.resume(with: Result(catching: work)) }
-    }
   }
 }
 

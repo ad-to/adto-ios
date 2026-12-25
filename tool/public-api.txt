@@ -1,1 +1,361 @@
-(no public API)
+AdtoSDK Adto.createLink(_:): func createLink(_ request: AdtoLinkRequest) async throws -> AdtoLink
+AdtoSDK Adto.createReferralLink(customerId:campaign:): func createReferralLink(customerId: String, campaign: String? = nil) async throws -> AdtoLink
+AdtoSDK Adto.currentInstall: var currentInstall: AdtoInstall? { get async }
+AdtoSDK Adto.diagnostics(): func diagnostics() async -> AdtoDiagnostics
+AdtoSDK Adto.flush(): func flush() async
+AdtoSDK Adto.getAttributionData(): func getAttributionData() async throws -> AdtoInstall?
+AdtoSDK Adto.getInitialLink(): func getInitialLink() async -> AdtoLinkClick?
+AdtoSDK Adto.handleUrl(_:): func handleUrl(_ url: URL) async -> AdtoLinkClick?
+AdtoSDK Adto.identify(customerId:name:email:phone:gender:signInMethod:): func identify(customerId: String, name: String? = nil, email: String? = nil, phone: String? = nil, gender: AdtoGender? = nil, signInMethod: AdtoSignInMethod? = nil)
+AdtoSDK Adto.initialize(_:): func initialize(_ config: AdtoConfig)
+AdtoSDK Adto.installs: var installs: AsyncStream<AdtoInstall> { get }
+AdtoSDK Adto.isEnabled(): func isEnabled() async -> Bool
+AdtoSDK Adto.linkClicks: var linkClicks: AsyncStream<AdtoLinkClick> { get }
+AdtoSDK Adto.logout(): func logout() async
+AdtoSDK Adto.receive(_:): @MainActor func receive(_ connectionOptions: UIScene.ConnectionOptions)
+AdtoSDK Adto.receive(_:): @MainActor func receive(_ urlContexts: Set<UIOpenURLContext>)
+AdtoSDK Adto.receive(_:): @MainActor func receive(_ userActivity: NSUserActivity)
+AdtoSDK Adto.receive(_:): func receive(_ url: URL)
+AdtoSDK Adto.resolveLink(username:slug:): func resolveLink(username: String, slug: String) async throws -> AdtoLinkResolution
+AdtoSDK Adto.setEnabled(_:): func setEnabled(_ enabled: Bool) async throws
+AdtoSDK Adto.shared: static let shared: Adto
+AdtoSDK Adto.trackConversion(revenue:currency:eventName:productId:transactionId:originalTransactionId:store:purchaseType:quantity:appStoreJWS:transactionType:metadata:): func trackConversion(revenue: Double, currency: String? = nil, eventName: String? = nil, productId: String? = nil, transactionId: String? = nil, originalTransactionId: String? = nil, store: AdtoStore? = nil, purchaseType: AdtoPurchaseType? = nil, quantity: Int? = nil, appStoreJWS: String? = nil, transactionType: AdtoTransactionType = .purchase, metadata: [String : AdtoValue] = [:])
+AdtoSDK Adto.trackEvent(_:data:): func trackEvent(_ name: String, data: [String : AdtoValue] = [:])
+AdtoSDK Adto.trackScreenView(_:params:): func trackScreenView(_ name: String, params: [String : AdtoValue] = [:])
+AdtoSDK Adto: conforms to Swift.Sendable
+AdtoSDK Adto: conforms to Swift.SendableMetatype
+AdtoSDK Adto: final class Adto
+AdtoSDK AdtoAdNetwork.status: let status: String
+AdtoSDK AdtoAdNetwork.touch: let touch: AdtoAdNetworkTouch?
+AdtoSDK AdtoAdNetwork: conforms to Swift.Equatable
+AdtoSDK AdtoAdNetwork: conforms to Swift.Sendable
+AdtoSDK AdtoAdNetwork: conforms to Swift.SendableMetatype
+AdtoSDK AdtoAdNetwork: struct AdtoAdNetwork
+AdtoSDK AdtoAdNetworkTouch.adGroupId: let adGroupId: String?
+AdtoSDK AdtoAdNetworkTouch.adGroupName: let adGroupName: String?
+AdtoSDK AdtoAdNetworkTouch.adId: let adId: String?
+AdtoSDK AdtoAdNetworkTouch.adName: let adName: String?
+AdtoSDK AdtoAdNetworkTouch.campaignId: let campaignId: String?
+AdtoSDK AdtoAdNetworkTouch.campaignName: let campaignName: String?
+AdtoSDK AdtoAdNetworkTouch.claimId: let claimId: String?
+AdtoSDK AdtoAdNetworkTouch.kind: let kind: String
+AdtoSDK AdtoAdNetworkTouch.network: let network: String
+AdtoSDK AdtoAdNetworkTouch.placement: let placement: String?
+AdtoSDK AdtoAdNetworkTouch.publisher: let publisher: String?
+AdtoSDK AdtoAdNetworkTouch.touchedAt: let touchedAt: Date?
+AdtoSDK AdtoAdNetworkTouch: conforms to Swift.Equatable
+AdtoSDK AdtoAdNetworkTouch: conforms to Swift.Sendable
+AdtoSDK AdtoAdNetworkTouch: conforms to Swift.SendableMetatype
+AdtoSDK AdtoAdNetworkTouch: struct AdtoAdNetworkTouch
+AdtoSDK AdtoAppOpen.clickId: let clickId: String?
+AdtoSDK AdtoAppOpen.openedAt: let openedAt: Date
+AdtoSDK AdtoAppOpen.slug: let slug: String
+AdtoSDK AdtoAppOpen.username: let username: String
+AdtoSDK AdtoAppOpen: conforms to Swift.Equatable
+AdtoSDK AdtoAppOpen: conforms to Swift.Sendable
+AdtoSDK AdtoAppOpen: conforms to Swift.SendableMetatype
+AdtoSDK AdtoAppOpen: struct AdtoAppOpen
+AdtoSDK AdtoAppleSearchAds.adGroupId: let adGroupId: Int?
+AdtoSDK AdtoAppleSearchAds.adId: let adId: Int?
+AdtoSDK AdtoAppleSearchAds.attribution: let attribution: Bool?
+AdtoSDK AdtoAppleSearchAds.campaignId: let campaignId: Int?
+AdtoSDK AdtoAppleSearchAds.claimType: let claimType: String?
+AdtoSDK AdtoAppleSearchAds.clickDate: let clickDate: String?
+AdtoSDK AdtoAppleSearchAds.conversionType: let conversionType: String?
+AdtoSDK AdtoAppleSearchAds.countryOrRegion: let countryOrRegion: String?
+AdtoSDK AdtoAppleSearchAds.impressionDate: let impressionDate: String?
+AdtoSDK AdtoAppleSearchAds.keywordId: let keywordId: Int?
+AdtoSDK AdtoAppleSearchAds.orgId: let orgId: Int?
+AdtoSDK AdtoAppleSearchAds.resolvedAt: let resolvedAt: Date?
+AdtoSDK AdtoAppleSearchAds.status: let status: String
+AdtoSDK AdtoAppleSearchAds.supplyPlacement: let supplyPlacement: String?
+AdtoSDK AdtoAppleSearchAds: conforms to Swift.Equatable
+AdtoSDK AdtoAppleSearchAds: conforms to Swift.Sendable
+AdtoSDK AdtoAppleSearchAds: conforms to Swift.SendableMetatype
+AdtoSDK AdtoAppleSearchAds: struct AdtoAppleSearchAds
+AdtoSDK AdtoClickParams.adgroup: let adgroup: String?
+AdtoSDK AdtoClickParams.campaign: let campaign: String?
+AdtoSDK AdtoClickParams.creative: let creative: String?
+AdtoSDK AdtoClickParams.deepLink: let deepLink: String?
+AdtoSDK AdtoClickParams.label: let label: String?
+AdtoSDK AdtoClickParams.query: let query: [String : String]?
+AdtoSDK AdtoClickParams.tracker: let tracker: String?
+AdtoSDK AdtoClickParams: conforms to Swift.Equatable
+AdtoSDK AdtoClickParams: conforms to Swift.Sendable
+AdtoSDK AdtoClickParams: conforms to Swift.SendableMetatype
+AdtoSDK AdtoClickParams: struct AdtoClickParams
+AdtoSDK AdtoCollection.appleSearchAdsToken: case appleSearchAdsToken
+AdtoSDK AdtoCollection.deviceTier: case deviceTier
+AdtoSDK AdtoCollection.pasteboard: case pasteboard
+AdtoSDK AdtoCollection: conforms to Swift.Equatable
+AdtoSDK AdtoCollection: conforms to Swift.Hashable
+AdtoSDK AdtoCollection: conforms to Swift.Sendable
+AdtoSDK AdtoCollection: conforms to Swift.SendableMetatype
+AdtoSDK AdtoCollection: enum AdtoCollection
+AdtoSDK AdtoConfig.apiKey: var apiKey: String
+AdtoSDK AdtoConfig.baseUrl: var baseUrl: String?
+AdtoSDK AdtoConfig.collect: var collect: Set<AdtoCollection>?
+AdtoSDK AdtoConfig.debugLogging: var debugLogging: Bool
+AdtoSDK AdtoConfig.enabled: var enabled: Bool
+AdtoSDK AdtoConfig.environment: var environment: AdtoEnvironment?
+AdtoSDK AdtoConfig.init(apiKey:enabled:): init(apiKey: String, enabled: Bool = true)
+AdtoSDK AdtoConfig.linkDomains: var linkDomains: [String]
+AdtoSDK AdtoConfig.linkRootDomain: var linkRootDomain: String?
+AdtoSDK AdtoConfig.persistDeviceId: var persistDeviceId: Bool
+AdtoSDK AdtoConfig: conforms to Swift.Sendable
+AdtoSDK AdtoConfig: conforms to Swift.SendableMetatype
+AdtoSDK AdtoConfig: struct AdtoConfig
+AdtoSDK AdtoDeferredRoute.clickParams: let clickParams: AdtoClickParams?
+AdtoSDK AdtoDeferredRoute.clickedAt: let clickedAt: Date?
+AdtoSDK AdtoDeferredRoute.confidence: let confidence: String?
+AdtoSDK AdtoDeferredRoute.deepLink: let deepLink: String?
+AdtoSDK AdtoDeferredRoute.slug: let slug: String?
+AdtoSDK AdtoDeferredRoute.username: let username: String?
+AdtoSDK AdtoDeferredRoute: conforms to Swift.Equatable
+AdtoSDK AdtoDeferredRoute: conforms to Swift.Sendable
+AdtoSDK AdtoDeferredRoute: conforms to Swift.SendableMetatype
+AdtoSDK AdtoDeferredRoute: struct AdtoDeferredRoute
+AdtoSDK AdtoDiagnostics.isOK: var isOK: Bool { get }
+AdtoSDK AdtoDiagnostics.startErrors: let startErrors: [String]
+AdtoSDK AdtoDiagnostics.warnings: let warnings: [String]
+AdtoSDK AdtoDiagnostics: conforms to Swift.Equatable
+AdtoSDK AdtoDiagnostics: conforms to Swift.Sendable
+AdtoSDK AdtoDiagnostics: conforms to Swift.SendableMetatype
+AdtoSDK AdtoDiagnostics: struct AdtoDiagnostics
+AdtoSDK AdtoEnvironment.live: case live
+AdtoSDK AdtoEnvironment.test: case test
+AdtoSDK AdtoEnvironment: conforms to Swift.Equatable
+AdtoSDK AdtoEnvironment: conforms to Swift.Hashable
+AdtoSDK AdtoEnvironment: conforms to Swift.Sendable
+AdtoSDK AdtoEnvironment: conforms to Swift.SendableMetatype
+AdtoSDK AdtoEnvironment: enum AdtoEnvironment
+AdtoSDK AdtoError.Kind.api: static let api: AdtoError.Kind
+AdtoSDK AdtoError.Kind.configuration: static let configuration: AdtoError.Kind
+AdtoSDK AdtoError.Kind.linkResolution: static let linkResolution: AdtoError.Kind
+AdtoSDK AdtoError.Kind.network: static let network: AdtoError.Kind
+AdtoSDK AdtoError.Kind.unknown: static let unknown: AdtoError.Kind
+AdtoSDK AdtoError.Kind: conforms to Swift.Equatable
+AdtoSDK AdtoError.Kind: conforms to Swift.Hashable
+AdtoSDK AdtoError.Kind: conforms to Swift.Sendable
+AdtoSDK AdtoError.Kind: conforms to Swift.SendableMetatype
+AdtoSDK AdtoError.Kind: struct Kind
+AdtoSDK AdtoError.code: let code: String?
+AdtoSDK AdtoError.details: let details: [String : AdtoValue]
+AdtoSDK AdtoError.errorDescription: var errorDescription: String? { get }
+AdtoSDK AdtoError.message: let message: String
+AdtoSDK AdtoError.requestId: let requestId: String?
+AdtoSDK AdtoError.statusCode: let statusCode: Int?
+AdtoSDK AdtoError.type: let type: AdtoError.Kind
+AdtoSDK AdtoError: conforms to Foundation.LocalizedError
+AdtoSDK AdtoError: conforms to Swift.Copyable
+AdtoSDK AdtoError: conforms to Swift.Equatable
+AdtoSDK AdtoError: conforms to Swift.Error
+AdtoSDK AdtoError: conforms to Swift.Escapable
+AdtoSDK AdtoError: conforms to Swift.Sendable
+AdtoSDK AdtoError: conforms to Swift.SendableMetatype
+AdtoSDK AdtoError: struct AdtoError
+AdtoSDK AdtoGender.female: case female
+AdtoSDK AdtoGender.male: case male
+AdtoSDK AdtoGender: conforms to Swift.Equatable
+AdtoSDK AdtoGender: conforms to Swift.Hashable
+AdtoSDK AdtoGender: conforms to Swift.Sendable
+AdtoSDK AdtoGender: conforms to Swift.SendableMetatype
+AdtoSDK AdtoGender: enum AdtoGender
+AdtoSDK AdtoInstall.appleSearchAds: let appleSearchAds: AdtoAppleSearchAds?
+AdtoSDK AdtoInstall.claim: let claim: String?
+AdtoSDK AdtoInstall.claimReason: let claimReason: String?
+AdtoSDK AdtoInstall.clickParams: let clickParams: AdtoClickParams?
+AdtoSDK AdtoInstall.clickedAt: let clickedAt: Date?
+AdtoSDK AdtoInstall.countedAs: let countedAs: String?
+AdtoSDK AdtoInstall.customParameters: let customParameters: [String : AdtoValue]?
+AdtoSDK AdtoInstall.deepLink: let deepLink: String?
+AdtoSDK AdtoInstall.fraudFlags: let fraudFlags: [String]
+AdtoSDK AdtoInstall.installId: let installId: String?
+AdtoSDK AdtoInstall.installState: let installState: String?
+AdtoSDK AdtoInstall.isReinstall: let isReinstall: Bool
+AdtoSDK AdtoInstall.lastOpen: let lastOpen: AdtoAppOpen?
+AdtoSDK AdtoInstall.link: let link: AdtoInstallLink?
+AdtoSDK AdtoInstall.matchConfidence: let matchConfidence: String?
+AdtoSDK AdtoInstall.matchSource: let matchSource: String?
+AdtoSDK AdtoInstall.matched: let matched: Bool
+AdtoSDK AdtoInstall.network: let network: AdtoAdNetwork?
+AdtoSDK AdtoInstall.referrerSource: let referrerSource: String?
+AdtoSDK AdtoInstall.replayed: let replayed: Bool
+AdtoSDK AdtoInstall.routing: let routing: AdtoDeferredRoute?
+AdtoSDK AdtoInstall.slug: let slug: String?
+AdtoSDK AdtoInstall.type: let type: String
+AdtoSDK AdtoInstall.username: let username: String?
+AdtoSDK AdtoInstall: conforms to Swift.Equatable
+AdtoSDK AdtoInstall: conforms to Swift.Sendable
+AdtoSDK AdtoInstall: conforms to Swift.SendableMetatype
+AdtoSDK AdtoInstall: struct AdtoInstall
+AdtoSDK AdtoInstallLink.createdAt: let createdAt: Date
+AdtoSDK AdtoInstallLink.metadata: let metadata: [String : AdtoValue]?
+AdtoSDK AdtoInstallLink.referrerCustomerId: let referrerCustomerId: String?
+AdtoSDK AdtoInstallLink.slug: let slug: String
+AdtoSDK AdtoInstallLink.target: let target: String?
+AdtoSDK AdtoInstallLink.url: let url: String
+AdtoSDK AdtoInstallLink: conforms to Swift.Equatable
+AdtoSDK AdtoInstallLink: conforms to Swift.Sendable
+AdtoSDK AdtoInstallLink: conforms to Swift.SendableMetatype
+AdtoSDK AdtoInstallLink: struct AdtoInstallLink
+AdtoSDK AdtoLink.adgroup: let adgroup: String?
+AdtoSDK AdtoLink.androidDeepLinkPath: let androidDeepLinkPath: String?
+AdtoSDK AdtoLink.androidRedirectUrl: let androidRedirectUrl: String?
+AdtoSDK AdtoLink.appId: let appId: String?
+AdtoSDK AdtoLink.appendClickId: let appendClickId: Bool?
+AdtoSDK AdtoLink.archivedAt: let archivedAt: Date?
+AdtoSDK AdtoLink.campaign: let campaign: String?
+AdtoSDK AdtoLink.clickCount: let clickCount: Int
+AdtoSDK AdtoLink.createdAt: let createdAt: Date
+AdtoSDK AdtoLink.createdVia: let createdVia: String?
+AdtoSDK AdtoLink.creative: let creative: String?
+AdtoSDK AdtoLink.deletedAt: let deletedAt: Date?
+AdtoSDK AdtoLink.disabledAt: let disabledAt: Date?
+AdtoSDK AdtoLink.disabledReason: let disabledReason: String?
+AdtoSDK AdtoLink.expiredUrl: let expiredUrl: String?
+AdtoSDK AdtoLink.expiresAt: let expiresAt: Date?
+AdtoSDK AdtoLink.externalId: let externalId: String?
+AdtoSDK AdtoLink.fallbackUrl: let fallbackUrl: String?
+AdtoSDK AdtoLink.forwardQuery: let forwardQuery: Bool?
+AdtoSDK AdtoLink.id: let id: String
+AdtoSDK AdtoLink.iosDeepLinkPath: let iosDeepLinkPath: String?
+AdtoSDK AdtoLink.iosRedirectUrl: let iosRedirectUrl: String?
+AdtoSDK AdtoLink.iosTapToStore: let iosTapToStore: Bool?
+AdtoSDK AdtoLink.label: let label: String?
+AdtoSDK AdtoLink.metadata: let metadata: [String : AdtoValue]?
+AdtoSDK AdtoLink.mobileInterstitial: let mobileInterstitial: Bool?
+AdtoSDK AdtoLink.ogDescription: let ogDescription: String?
+AdtoSDK AdtoLink.ogImageUrl: let ogImageUrl: String?
+AdtoSDK AdtoLink.ogTitle: let ogTitle: String?
+AdtoSDK AdtoLink.referrerCustomerId: let referrerCustomerId: String?
+AdtoSDK AdtoLink.slug: let slug: String
+AdtoSDK AdtoLink.target: let target: String?
+AdtoSDK AdtoLink.templateId: let templateId: String?
+AdtoSDK AdtoLink.updatedAt: let updatedAt: Date?
+AdtoSDK AdtoLink.url: let url: String
+AdtoSDK AdtoLink.utmCampaign: let utmCampaign: String?
+AdtoSDK AdtoLink.utmContent: let utmContent: String?
+AdtoSDK AdtoLink.utmMedium: let utmMedium: String?
+AdtoSDK AdtoLink.utmSource: let utmSource: String?
+AdtoSDK AdtoLink.utmTerm: let utmTerm: String?
+AdtoSDK AdtoLink: conforms to Swift.Equatable
+AdtoSDK AdtoLink: conforms to Swift.Sendable
+AdtoSDK AdtoLink: conforms to Swift.SendableMetatype
+AdtoSDK AdtoLink: struct AdtoLink
+AdtoSDK AdtoLinkClick.clickParams: var clickParams: AdtoClickParams? { get }
+AdtoSDK AdtoLinkClick.error: let error: AdtoError?
+AdtoSDK AdtoLinkClick.inApp: let inApp: Bool
+AdtoSDK AdtoLinkClick.isResolved: var isResolved: Bool { get }
+AdtoSDK AdtoLinkClick.linkResolution: let linkResolution: AdtoLinkResolution?
+AdtoSDK AdtoLinkClick.originalUrl: let originalUrl: String
+AdtoSDK AdtoLinkClick.receivedAt: let receivedAt: Date
+AdtoSDK AdtoLinkClick.slug: let slug: String
+AdtoSDK AdtoLinkClick.username: let username: String
+AdtoSDK AdtoLinkClick: conforms to Swift.Equatable
+AdtoSDK AdtoLinkClick: conforms to Swift.Sendable
+AdtoSDK AdtoLinkClick: conforms to Swift.SendableMetatype
+AdtoSDK AdtoLinkClick: struct AdtoLinkClick
+AdtoSDK AdtoLinkRequest.adgroup: var adgroup: String?
+AdtoSDK AdtoLinkRequest.androidDeepLinkPath: var androidDeepLinkPath: String?
+AdtoSDK AdtoLinkRequest.androidRedirectUrl: var androidRedirectUrl: String?
+AdtoSDK AdtoLinkRequest.appId: var appId: String?
+AdtoSDK AdtoLinkRequest.campaign: var campaign: String?
+AdtoSDK AdtoLinkRequest.creative: var creative: String?
+AdtoSDK AdtoLinkRequest.fallbackUrl: var fallbackUrl: String?
+AdtoSDK AdtoLinkRequest.init(slug:): init(slug: String)
+AdtoSDK AdtoLinkRequest.iosDeepLinkPath: var iosDeepLinkPath: String?
+AdtoSDK AdtoLinkRequest.iosRedirectUrl: var iosRedirectUrl: String?
+AdtoSDK AdtoLinkRequest.label: var label: String?
+AdtoSDK AdtoLinkRequest.metadata: var metadata: [String : AdtoValue]?
+AdtoSDK AdtoLinkRequest.ogDescription: var ogDescription: String?
+AdtoSDK AdtoLinkRequest.ogImageUrl: var ogImageUrl: String?
+AdtoSDK AdtoLinkRequest.ogTitle: var ogTitle: String?
+AdtoSDK AdtoLinkRequest.slug: var slug: String
+AdtoSDK AdtoLinkRequest.target: var target: String?
+AdtoSDK AdtoLinkRequest: conforms to Swift.Equatable
+AdtoSDK AdtoLinkRequest: conforms to Swift.Sendable
+AdtoSDK AdtoLinkRequest: conforms to Swift.SendableMetatype
+AdtoSDK AdtoLinkRequest: struct AdtoLinkRequest
+AdtoSDK AdtoLinkResolution.androidDeepLinkPath: let androidDeepLinkPath: String?
+AdtoSDK AdtoLinkResolution.clickCount: let clickCount: Int?
+AdtoSDK AdtoLinkResolution.createdAt: let createdAt: Date
+AdtoSDK AdtoLinkResolution.deepLinkPath: var deepLinkPath: String? { get }
+AdtoSDK AdtoLinkResolution.expiresAt: let expiresAt: Date?
+AdtoSDK AdtoLinkResolution.id: let id: String
+AdtoSDK AdtoLinkResolution.iosDeepLinkPath: let iosDeepLinkPath: String?
+AdtoSDK AdtoLinkResolution.metadata: let metadata: [String : AdtoValue]?
+AdtoSDK AdtoLinkResolution.slug: let slug: String
+AdtoSDK AdtoLinkResolution.target: let target: String?
+AdtoSDK AdtoLinkResolution.ttlSeconds: let ttlSeconds: Int?
+AdtoSDK AdtoLinkResolution.type: let type: String
+AdtoSDK AdtoLinkResolution.url: let url: String
+AdtoSDK AdtoLinkResolution: conforms to Swift.Equatable
+AdtoSDK AdtoLinkResolution: conforms to Swift.Sendable
+AdtoSDK AdtoLinkResolution: conforms to Swift.SendableMetatype
+AdtoSDK AdtoLinkResolution: struct AdtoLinkResolution
+AdtoSDK AdtoPurchaseType.oneTime: case oneTime
+AdtoSDK AdtoPurchaseType.subscription: case subscription
+AdtoSDK AdtoPurchaseType: conforms to Swift.Equatable
+AdtoSDK AdtoPurchaseType: conforms to Swift.Hashable
+AdtoSDK AdtoPurchaseType: conforms to Swift.Sendable
+AdtoSDK AdtoPurchaseType: conforms to Swift.SendableMetatype
+AdtoSDK AdtoPurchaseType: enum AdtoPurchaseType
+AdtoSDK AdtoSignInMethod.apple: case apple
+AdtoSDK AdtoSignInMethod.email: case email
+AdtoSDK AdtoSignInMethod.facebook: case facebook
+AdtoSDK AdtoSignInMethod.github: case github
+AdtoSDK AdtoSignInMethod.google: case google
+AdtoSDK AdtoSignInMethod.guest: case guest
+AdtoSDK AdtoSignInMethod.other: case other
+AdtoSDK AdtoSignInMethod.phone: case phone
+AdtoSDK AdtoSignInMethod: conforms to Swift.Equatable
+AdtoSDK AdtoSignInMethod: conforms to Swift.Hashable
+AdtoSDK AdtoSignInMethod: conforms to Swift.Sendable
+AdtoSDK AdtoSignInMethod: conforms to Swift.SendableMetatype
+AdtoSDK AdtoSignInMethod: enum AdtoSignInMethod
+AdtoSDK AdtoStore.appStore: case appStore
+AdtoSDK AdtoStore.play: case play
+AdtoSDK AdtoStore: conforms to Swift.Equatable
+AdtoSDK AdtoStore: conforms to Swift.Hashable
+AdtoSDK AdtoStore: conforms to Swift.Sendable
+AdtoSDK AdtoStore: conforms to Swift.SendableMetatype
+AdtoSDK AdtoStore: enum AdtoStore
+AdtoSDK AdtoTransactionType.cancel: case cancel
+AdtoSDK AdtoTransactionType.purchase: case purchase
+AdtoSDK AdtoTransactionType.refund: case refund
+AdtoSDK AdtoTransactionType: conforms to Swift.Equatable
+AdtoSDK AdtoTransactionType: conforms to Swift.Hashable
+AdtoSDK AdtoTransactionType: conforms to Swift.Sendable
+AdtoSDK AdtoTransactionType: conforms to Swift.SendableMetatype
+AdtoSDK AdtoTransactionType: enum AdtoTransactionType
+AdtoSDK AdtoValue.array(_:): case array([AdtoValue])
+AdtoSDK AdtoValue.bool(_:): case bool(Bool)
+AdtoSDK AdtoValue.date(_:): case date(Date)
+AdtoSDK AdtoValue.double(_:): case double(Double)
+AdtoSDK AdtoValue.init(arrayLiteral:): init(arrayLiteral elements: AdtoValue...)
+AdtoSDK AdtoValue.init(booleanLiteral:): init(booleanLiteral value: Bool)
+AdtoSDK AdtoValue.init(dictionaryLiteral:): init(dictionaryLiteral elements: (String, AdtoValue)...)
+AdtoSDK AdtoValue.init(floatLiteral:): init(floatLiteral value: Double)
+AdtoSDK AdtoValue.init(integerLiteral:): init(integerLiteral value: Int)
+AdtoSDK AdtoValue.init(nilLiteral:): init(nilLiteral: ())
+AdtoSDK AdtoValue.init(stringLiteral:): init(stringLiteral value: String)
+AdtoSDK AdtoValue.int(_:): case int(Int)
+AdtoSDK AdtoValue.null: case null
+AdtoSDK AdtoValue.object(_:): case object([String : AdtoValue])
+AdtoSDK AdtoValue.string(_:): case string(String)
+AdtoSDK AdtoValue: conforms to Swift.Copyable
+AdtoSDK AdtoValue: conforms to Swift.Equatable
+AdtoSDK AdtoValue: conforms to Swift.Escapable
+AdtoSDK AdtoValue: conforms to Swift.ExpressibleByArrayLiteral
+AdtoSDK AdtoValue: conforms to Swift.ExpressibleByBooleanLiteral
+AdtoSDK AdtoValue: conforms to Swift.ExpressibleByDictionaryLiteral
+AdtoSDK AdtoValue: conforms to Swift.ExpressibleByExtendedGraphemeClusterLiteral
+AdtoSDK AdtoValue: conforms to Swift.ExpressibleByFloatLiteral
+AdtoSDK AdtoValue: conforms to Swift.ExpressibleByIntegerLiteral
+AdtoSDK AdtoValue: conforms to Swift.ExpressibleByNilLiteral
+AdtoSDK AdtoValue: conforms to Swift.ExpressibleByStringLiteral
+AdtoSDK AdtoValue: conforms to Swift.ExpressibleByUnicodeScalarLiteral
+AdtoSDK AdtoValue: conforms to Swift.Sendable
+AdtoSDK AdtoValue: conforms to Swift.SendableMetatype
+AdtoSDK AdtoValue: enum AdtoValue

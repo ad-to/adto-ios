@@ -31,6 +31,11 @@ final class Answer<Value: Sendable>: Sendable {
     waiter?.resume(returning: value)
   }
 
+  /// Waits for the answer. For one caller only.
+  func value() async -> Value? {
+    await withCheckedContinuation { wait(with: $0) }
+  }
+
   fileprivate func wait(with waiter: CheckedContinuation<Value?, Never>) {
     let early: Value?? = state.withLock { state in
       if case .given(let value) = state { return .some(value) }

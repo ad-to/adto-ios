@@ -1,0 +1,113 @@
+import Foundation
+
+/// The settings the app starts the SDK with.
+public struct AdtoConfig: Sendable {
+  /// An SDK key (`adto_pub_…`) from the dashboard, Settings, SDK keys. Never
+  /// ship the account key (`adto_…`): it can delete links.
+  public var apiKey: String
+
+  /// Whether collection starts enabled. With false the SDK sends nothing until
+  /// `setEnabled(true)`. A choice made with `setEnabled` wins on later launches.
+  public var enabled: Bool
+
+  /// The API's address. Nil: AdTo's own, `https://api.adto.app`. With `http://`
+  /// the SDK starts only for a server on your own computer (`localhost`).
+  public var baseUrl: String?
+
+  /// The domain under which each account has its links
+  /// (`<username>.<linkRootDomain>/<slug>`). Nil: `adto.app`, or the host of
+  /// `baseUrl` when that is set.
+  public var linkRootDomain: String?
+
+  /// The account's own link domains, such as `go.yourbrand.com`. The SDK also
+  /// learns the active one from the server; listed here, a link works before the
+  /// server's first answer too.
+  public var linkDomains: [String]
+
+  /// What this app collects. Nil: the defaults, see `AdtoCollection`. A set is
+  /// exact: what it leaves out is never collected, whatever the dashboard says.
+  public var collect: Set<AdtoCollection>?
+
+  /// Keeps the device id in the Keychain, so it is the same after a reinstall.
+  /// With false it changes with each reinstall. Only counts when the device tier
+  /// is collected.
+  public var persistDeviceId: Bool
+
+  /// The environment `apiKey` should belong to. A check, not a switch:
+  /// `diagnostics()` warns when the key belongs to the other one.
+  public var environment: AdtoEnvironment?
+
+  /// Prints what the SDK does. Warnings are printed in any case.
+  public var debugLogging: Bool
+
+  public init(apiKey: String, enabled: Bool = true) {
+    self.apiKey = apiKey
+    self.enabled = enabled
+    baseUrl = nil
+    linkRootDomain = nil
+    linkDomains = []
+    collect = nil
+    persistDeviceId = true
+    environment = nil
+    debugLogging = false
+  }
+}
+
+/// What the SDK may collect.
+public enum AdtoCollection: Sendable {
+  /// A device id, the model, screen, network type and display settings. On by
+  /// default.
+  case deviceTier
+  /// An AdTo link that the user copied before the install, read once at the
+  /// first launch. iOS may ask the user. By default as set in the dashboard,
+  /// else on.
+  case pasteboard
+  /// The Apple Ads attribution token. No question to the user. Off by default.
+  case appleSearchAdsToken
+}
+
+/// Which of an account's two environments a key belongs to.
+public enum AdtoEnvironment: Sendable {
+  /// The account itself.
+  case live
+  /// Its test environment. What a key of it reports stays out of the live
+  /// numbers.
+  case test
+}
+
+extension AdtoConfig {
+  static let defaultBaseUrl = "https://api.adto.app"
+  static let defaultLinkRootDomain = "adto.app"
+
+  /// Without slashes at the end.
+  var effectiveBaseUrl: String {
+    let url = Self.trimmed(baseUrl, end: "/")
+    return url.isEmpty ? Self.defaultBaseUrl : url
+  }
+
+  /// Whether the key and the ids would go through the network for all to read. A
+  /// server on the developer's own computer needs no TLS.
+  var isUnprotected: Bool {
+    let url = effectiveBaseUrl
+    guard url.lowercased().hasPrefix("http://") else { return false }
+    return !["localhost", "127.0.0.1", "::1"].contains(UrlParts(url)?.host)
+  }
+
+  /// Nil: the host of the API.
+  var effectiveLinkRootDomain: String? {
+    let domain = Self.trimmed(linkRootDomain, end: ".")
+    if !domain.isEmpty { return domain }
+    return Self.trimmed(baseUrl, end: "/").isEmpty ? Self.defaultLinkRootDomain : nil
+  }
+
+  private static func trimmed(_ text: String?, end: Character) -> String {
+    var text = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    while text.last == end { text.removeLast() }
+    return text
+  }
+
+  var collectsDeviceTier: Bool { collect?.contains(.deviceTier) ?? true }
+  var collectsAppleSearchAdsToken: Bool { collect?.contains(.appleSearchAdsToken) ?? false }
+  /// Nil leaves it to the dashboard, and then to the default, which is on.
+  var pasteboardSetting: Bool? { collect?.contains(.pasteboard) }
+}

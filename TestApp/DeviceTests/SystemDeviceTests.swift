@@ -140,6 +140,60 @@ final class SystemDeviceTests: XCTestCase {
     XCTAssertNil(read)
   }
 
+  // MARK: - The phone
+
+  func testLanguage() throws {
+    let tag = try XCTUnwrap(Locale.preferredLanguages.first)
+    XCTAssertEqual(device.language(), PhoneLanguage.text(tag))
+    XCTAssertNotNil(device.language())
+  }
+
+  @MainActor
+  func testPhone() async throws {
+    let version = await device.osVersion()
+    XCTAssertEqual(version, UIDevice.current.systemVersion)
+    let read = await device.hardware()
+    let hardware = try XCTUnwrap(read)
+    XCTAssertEqual(hardware.manufacturer, "Apple")
+    XCTAssertEqual(hardware.isPhysical, false)
+    let model = try XCTUnwrap(hardware.model)
+    XCTAssertTrue(model.hasPrefix("iPhone") || model.hasPrefix("iPad"), "\(model) is not the model of an iPhone")
+    XCTAssertEqual(hardware.kind, model.hasPrefix("iPad") ? .tablet : .phone)
+  }
+
+  @MainActor
+  func testScreenAndDisplaySettings() async throws {
+    let read = await device.screen()
+    let screen = try XCTUnwrap(read)
+    XCTAssertEqual(screen.density, Double(UIScreen.main.scale))
+    XCTAssertEqual(Double(screen.widthPx), Double(UIScreen.main.bounds.width * UIScreen.main.scale), accuracy: 1)
+    XCTAssertEqual(Double(screen.heightPx), Double(UIScreen.main.bounds.height * UIScreen.main.scale), accuracy: 1)
+    let settings = await device.displaySettings()
+    XCTAssertEqual(
+      settings,
+      DisplaySettings(
+        textSize: SystemDevice.textSize(UIApplication.shared.preferredContentSizeCategory),
+        isDark: UITraitCollection.current.userInterfaceStyle == .dark,
+        isHighContrast: UIAccessibility.isDarkerSystemColorsEnabled,
+        reducesMotion: UIAccessibility.isReduceMotionEnabled))
+  }
+
+  /// The sizes of body text that iOS itself uses.
+  @MainActor
+  func testTextSizesAreThoseOfIOS() {
+    let sizes: [UIContentSizeCategory] = [
+      .extraSmall, .small, .medium, .large, .extraLarge, .extraExtraLarge, .extraExtraExtraLarge,
+      .accessibilityMedium, .accessibilityLarge, .accessibilityExtraLarge, .accessibilityExtraExtraLarge,
+      .accessibilityExtraExtraExtraLarge,
+    ]
+    for size in sizes {
+      let traits = UITraitCollection(preferredContentSizeCategory: size)
+      let body = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .body, compatibleWith: traits)
+      XCTAssertEqual(SystemDevice.textSize(size), Int(body.pointSize), size.rawValue)
+    }
+    XCTAssertEqual(SystemDevice.textSize(.unspecified), 17)
+  }
+
   // MARK: - Threads
 
   /// The reads that can block answer while the main thread is busy, so they
