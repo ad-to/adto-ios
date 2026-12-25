@@ -1,0 +1,16 @@
+/// Which object is behind each slot. A new part of the SDK replaces one line
+/// here; tests put their own objects in.
+struct Wiring: Sendable {
+  var slots: @Sendable (Core) -> Slots
+
+  static let complete = Wiring { _ in
+    Slots(
+      install: NoInstall(),
+      claims: NoClaims(),
+      links: NoLinks(),
+      linkApi: NoLinkApi(),
+      telemetry: NoTelemetry(),
+      insight: NoInsight()
+    )
+  }
+}
