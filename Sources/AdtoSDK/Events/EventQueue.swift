@@ -6,7 +6,8 @@ import Foundation
 ///
 /// Until `start` events are only kept. Then a batch goes out when enough of them
 /// wait, every half minute and at `flush`, one batch at a time. An event leaves
-/// the queue when the server has it or will never take it.
+/// the queue when the server has it or will never take it. After a batch that has
+/// to stay new events wait for the timer.
 final class EventQueue {
   /// So many events don't wait for the timer.
   static let flushCount = 20
@@ -50,6 +51,9 @@ final class EventQueue {
   private var waiting: [Answer<Void>]?
   /// The batch on its way is from before a stop. Another flush follows it.
   private var isFlushedAgain = false
+  /// The last batch has to be sent again. New events do not start that before the timer,
+  /// or each of them would.
+  private var waitsForTimer = false
 
   init(core: Core) {
     self.core = core
@@ -83,7 +87,7 @@ final class EventQueue {
     append(text, event)
     events.removeFirst(max(0, events.count - Self.maxEvents))
     try? write()
-    if events.count >= Self.flushCount { flush() }
+    if events.count >= Self.flushCount, !waitsForTimer { flush() }
   }
 
   private func repeatsLastIdentify(_ event: JsonObject) -> Bool {
@@ -151,6 +155,7 @@ final class EventQueue {
   func start() {
     if !isStarted {
       isStarted = true
+      waitsForTimer = false
       // The batch on its way was stopped by the no before this. It sends
       // nothing, so a new one has to follow.
       isFlushedAgain = waiting != nil
@@ -171,6 +176,7 @@ final class EventQueue {
   private func setTimer() {
     timer = core.after(Self.flushIntervalMs) { line in
       line.core.queue.setTimer()
+      line.core.queue.waitsForTimer = false
       line.core.queue.flush()
     }
   }
@@ -214,6 +220,8 @@ final class EventQueue {
       events.removeAll { ids.contains($0.id) }
       try? write()
     }
+    // A batch from before a stop says nothing about the next one.
+    waitsForTimer = outcome == .keep && !isFlushedAgain
     let callers = waiting ?? []
     waiting = nil
     if isFlushedAgain {

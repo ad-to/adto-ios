@@ -426,7 +426,8 @@ func report(_ result: VerificationResult<Transaction>, price: Double, currency: 
 For a refund, add `transactionType: .refund` and pass the amount that was given back. The server refuses sandbox
 purchases with a live key, so test them with a [test key](#use-a-test-key).
 
-- Events are sent every 30 seconds, or as soon as 20 wait. `await Adto.shared.flush()` sends them now.
+- Events are sent every 30 seconds, or as soon as 20 wait. After a failed send they wait for the next 30 seconds.
+  `await Adto.shared.flush()` sends them now.
 - Without a connection they wait on the phone for up to 7 days, at most 1,000 of them.
 - An event over 32 KB is dropped.
 
