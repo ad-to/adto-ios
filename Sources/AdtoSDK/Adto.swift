@@ -287,9 +287,9 @@ public final class Adto: Sendable {
     return try await reply(from: line) { $0.core.slots.linkApi.createLink(request, $1) }
   }
 
-  /// The customer's own link for inviting others. The same customer and
-  /// campaign give the same link. Throws `AdtoError`, or `CancellationError` when
-  /// the caller's task is cancelled.
+  /// The customer's own link for inviting others. Each customer has one: the
+  /// campaign is used only when the first call makes it. Throws `AdtoError`, or
+  /// `CancellationError` when the caller's task is cancelled.
   public func createReferralLink(customerId: String, campaign: String? = nil) async throws -> AdtoLink {
     try requireStart()
     return try await reply(from: line) {
