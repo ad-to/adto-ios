@@ -4,7 +4,10 @@ All notable changes to adto-ios are listed here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0-beta.1] - Unreleased
+## [1.0.0-beta.1] - 2026-12-26
+
+The first version. It was tried against the live AdTo server on simulators and on a real
+iPhone with iOS 27, and not yet with an install from the App Store.
 
 ### Added
 
