@@ -14,6 +14,10 @@ problem() {
 
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || problem "$tag is not a tag like v1.2.3 or v1.2.3-beta.1"
 
+# The tag gets the commit, and the checks below read the files.
+[ -z "$(git status --porcelain --untracked-files=no)" ] ||
+  problem "there are changes that are not committed, and the tag would not have them"
+
 version="$(sed -n 's/^ *static let current = "\(.*\)"$/\1/p' Sources/AdtoSDK/SDKVersion.swift)"
 [ "$tag" = "v$version" ] || problem "the tag is $tag, and SDKVersion.swift says $version"
 

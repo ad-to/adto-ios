@@ -12,8 +12,9 @@ So everything is checked before the tag.
 2. Merge it, and wait until CI on `main` is green.
 3. On that commit, check and tag:
    ```bash
+   tag=v1.2.3
    git fetch && git switch --detach origin/main
-   tool/check_release.sh v1.2.3 && git tag v1.2.3 && git push origin v1.2.3
+   tool/check_release.sh "$tag" && git tag "$tag" && git push origin "$tag"
    ```
 4. [The release workflow](.github/workflows/release.yml) checks the tag again, runs CI and makes the GitHub
    release. A version with a suffix, such as `1.0.0-beta.1`, is marked as a pre-release.
@@ -25,7 +26,12 @@ An app has to name a pre-release: `from: "1.0.0"` does not find `1.0.0-beta.1`. 
 ## When the workflow fails
 
 The version is out already. For a problem of the runner or the network, re-run the failed jobs. For a mistake in
-the code, publish the next version.
+the code, publish the next version. If the workflow stopped before the GitHub release, make that one by hand, so that
+it can say which version to use instead:
+
+```bash
+gh release create v1.2.3 --verify-tag --prerelease --notes "Use 1.2.4 instead."
+```
 
 ## A bad version
 
@@ -35,4 +41,5 @@ bad one which version to use instead.
 
 ## What must be set up
 
-A rule in the repository: only an admin makes a tag `v*`, and nobody moves or deletes one. There is no secret.
+Before the first tag, a rule in the repository: only an admin makes a tag `v*`, and nobody moves or deletes one.
+There is no secret.
