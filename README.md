@@ -9,8 +9,8 @@ the user has to install the app first. It tells you which link brought each inst
 purchases and other events.
 
 > [!IMPORTANT]
-> **Not released yet.** So far it was only run on simulators, and on no iOS before 26. It was not tried on real iPhones
-> or against the live AdTo server. The API can still change. For Flutter and React Native apps use
+> **Not released yet.** The SDK was tried on simulators against the live AdTo server, but not on real iPhones, and on no
+> iOS before 26. The API can still change. For Flutter and React Native apps use
 > [flutter_adto](https://github.com/ad-to/flutter_adto) and
 > [react-native-adto](https://github.com/ad-to/react-native-adto).
 
@@ -608,6 +608,10 @@ tap counts for one install. `isReinstall` can be `true` then, and that is fine.
 | `createLink` fails with status 403 | The key may not create links | Use a key with [links:write](#create-links) |
 
 More: [Troubleshooting](https://docs.adto.app/guides/troubleshooting/).
+
+## Sample app
+
+[Example](Example/README.md) is an app with a button for each call of the SDK. It needs your own SDK key.
 
 ## More
 

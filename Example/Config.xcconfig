@@ -1,0 +1,12 @@
+// What the sample app is built with. Your own values go into Local.xcconfig,
+// which git ignores: see README.md.
+
+ADTO_SDK_KEY =
+// A placeholder: nobody has links there.
+ADTO_LINK_HOST = yourname.example.com
+ADTO_ENVIRONMENT =
+ADTO_URL_SCHEME = adtosdktest
+PRODUCT_BUNDLE_IDENTIFIER = app.adto.sdktest
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"
