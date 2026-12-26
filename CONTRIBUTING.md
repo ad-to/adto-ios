@@ -139,6 +139,7 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
 - **No advertising id.** The SDK never links AdSupport or AppTrackingTransparency.
 - What the SDK reads must be in the privacy manifest.
 - The version is in `Sources/AdtoSDK/SDKVersion.swift` only. `CHANGELOG.md` has an entry for it.
+  [RELEASING.md](RELEASING.md) says how a version is published.
 - A bug fix starts with a test that fails without it.
 - Comments and test names say what and why in words, without ticket or plan numbers.
 
