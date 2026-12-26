@@ -171,6 +171,68 @@ final class AttributionTests: XCTestCase {
     XCTAssertEqual(failed.server.lines, [])
   }
 
+  /// The phone was slow at the start. The next question, or a yes after a no, reads the date again.
+  func testADateThatDidNotComeInTimeIsReadAgainInTheSameLaunch() async throws {
+    for isOfThisPhone in [true, false] {
+      for saysYes in [false, true] {
+        let text = "this phone: \(isOfThisPhone), a yes: \(saysYes)"
+        let h = await later(Self.withoutDeviceID, screen: false)
+        await h.relaunch()
+        if !isOfThisPhone { h.device.values.installDates?.documentsCreatedMs = 1_798_111_000_000 }
+        _ = h.device.hold(.installDates)
+        h.adto.initialize(Self.withoutDeviceID)
+        await h.sceneActive()
+        await h.advance(5_000)
+        var isChecked = await h.core { $0.registrar?.isChecked }
+        XCTAssertEqual(isChecked, false, text)
+
+        h.device.hold(.installDates).release()
+        if saysYes {
+          try await h.adto.setEnabled(false)
+          try await h.adto.setEnabled(true)
+          await h.settle()
+          isChecked = await h.core { $0.registrar?.isChecked }
+          XCTAssertEqual(isChecked, true, text)
+        }
+        let call = await ask(h)
+        let install = try await call.value()
+        // The answer about another phone's install would be wrong, and this one is only being registered.
+        XCTAssertEqual(install == nil, !isOfThisPhone && !saysYes, text)
+        isChecked = await h.core { $0.registrar?.isChecked }
+        XCTAssertEqual(isChecked, true, text)
+        XCTAssertEqual(h.server.installs.count, isOfThisPhone ? 0 : 1, text)
+        let id = await h.core { $0.installID }
+        XCTAssertEqual(id == Self.known, isOfThisPhone, text)
+        XCTAssertFalse(!isOfThisPhone && asked(h).contains(["install_id": Self.known]), text)
+      }
+    }
+  }
+
+  /// The registration goes on by itself, and `installs` tells how it ended.
+  func testAQuestionThatFindsTheFileOfAnotherPhoneDoesNotWaitForTheRegistration() async throws {
+    let h = await later(Self.withoutDeviceID, screen: false)
+    await h.relaunch()
+    h.device.values.installDates?.documentsCreatedMs = 1_798_111_000_000
+    _ = h.device.hold(.installDates)
+    h.adto.initialize(Self.withoutDeviceID)
+    await h.sceneActive()
+    await h.advance(5_000)
+    let heard = h.listenForInstalls()
+    h.device.hold(.installDates).release()
+    let server = h.server.holdAnswers(to: FakeServer.installs)
+    let call = await ask(h)
+    XCTAssertTrue(call.isDone, "no time has passed")
+    guard call.isDone else { return server.release() }
+    let install = try await call.value()
+    XCTAssertNil(install)
+    XCTAssertEqual(asked(h), [])
+    XCTAssertEqual(h.server.installs.count, 1, "it is on its way")
+    server.release()
+    await h.settle()
+    XCTAssertEqual(h.server.installs.count, 1)
+    XCTAssertEqual(heard.withLock { $0.count }, 1)
+  }
+
   // MARK: - Collection off
 
   func testWithCollectionOffNothingIsAsked() async throws {

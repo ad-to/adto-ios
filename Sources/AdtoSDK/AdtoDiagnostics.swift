@@ -1,6 +1,7 @@
 /// What is set up wrongly, for developers.
 public struct AdtoDiagnostics: Sendable, Equatable {
-  /// Problems of `initialize`, such as an empty API key or a second call.
+  /// Problems of `initialize`, such as an empty API key or a second call, or that it was
+  /// not called yet.
   public let startErrors: [String]
   /// Where the app and the dashboard do not match.
   public let warnings: [String]

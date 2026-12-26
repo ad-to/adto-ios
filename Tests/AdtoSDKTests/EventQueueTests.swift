@@ -266,6 +266,56 @@ final class EventQueueTests: XCTestCase {
     XCTAssertEqual(sender.batches.map(\.count), [20])
   }
 
+  /// Or a server that is down, or a sign-in page, would get a request for each event.
+  func testAfterAKeptBatchNewEventsWaitForTheTimer() async {
+    await h.start()
+    await startQueue()
+    sender.answers(.keep)
+    for number in 1...60 { await add("e\(number)") }
+    XCTAssertEqual(sender.batches.map(\.count), [20])
+    await h.advance(EventQueue.flushIntervalMs)
+    XCTAssertEqual(sender.batches.count, 2)
+    await add("e61")
+    XCTAssertEqual(sender.batches.count, 2, "that one was kept too")
+
+    // The app's own call does not wait.
+    sender.answers(.accepted)
+    _ = h.call { await $0.flush() }
+    await h.settle()
+    XCTAssertEqual(sender.batches.map(\.count), [20, 60, 61])
+    for number in 1...20 { await add("f\(number)") }
+    XCTAssertEqual(sender.batches.map(\.count), [20, 60, 61, 20], "a success ends the wait")
+  }
+
+  func testAStartEndsTheWaitAfterAKeptBatch() async {
+    for endsAfterTheStart in [false, true] {
+      let sender = Sender()
+      let h = Harness(wiring: sender.wiring)
+      func add(_ count: Int) async {
+        await h.core { core in
+          for _ in 0..<count { core.queue.add(["type": .string("custom")]) }
+        }
+        await h.settle()
+      }
+      await h.start()
+      await h.core { $0.queue.start() }
+      sender.answers(.keep)
+      let hold = sender.hold()
+      await add(20)
+      if !endsAfterTheStart { hold.release() }
+      await h.settle()
+      await h.core { core in
+        core.queue.stop()
+        try? core.queue.clear()
+        core.queue.start()
+      }
+      hold.release()
+      await h.settle()
+      await add(20)
+      XCTAssertEqual(sender.batches.map(\.count), [20, 20], "\(endsAfterTheStart)")
+    }
+  }
+
   func testABatchHasAHundredEventsAtMost() async {
     h.disk[.eventQueue] = (0..<150).map { #"{"event_name":"e\#($0)"}"# + "\n" }.joined()
     await h.start()

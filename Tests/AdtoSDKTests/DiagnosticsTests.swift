@@ -230,8 +230,17 @@ final class DiagnosticsTests: XCTestCase {
     let diagnostics = try await diagnostics(h)
     XCTAssertEqual(diagnostics.startErrors, ["AdTo was not initialized: the API key is empty."])
     XCTAssertEqual(diagnostics.warnings, [])
-    let untouched = try await self.diagnostics(harness())
-    XCTAssertTrue(untouched.isOK)
+  }
+
+  func testBeforeTheStartItSaysThatTheSDKIsNotStarted() async throws {
+    let h = harness()
+    let early = try await diagnostics(h)
+    XCTAssertEqual(early.startErrors, ["Adto is not initialized. Call initialize() first."])
+    XCTAssertEqual(early.warnings, [])
+    XCTAssertFalse(early.isOK)
+    await h.start(Self.config)
+    let started = try await diagnostics(h)
+    XCTAssertEqual(started.startErrors, [])
   }
 
   /// Also when a no comes meanwhile: it is no report, so nothing stops it.

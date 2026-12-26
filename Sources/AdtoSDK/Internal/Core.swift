@@ -428,7 +428,9 @@ final class Core {
   func diagnostics(_ answer: Answer<AdtoDiagnostics>) {
     let startErrors = startErrors
     guard config != nil else {
-      answer.give(AdtoDiagnostics(startErrors: startErrors, warnings: []))
+      // A start that was refused has said why.
+      let notStarted = ["Adto is not initialized. Call initialize() first."]
+      answer.give(AdtoDiagnostics(startErrors: startErrors.isEmpty ? notStarted : startErrors, warnings: []))
       return
     }
     let found = Answer<AdtoDiagnostics>()
