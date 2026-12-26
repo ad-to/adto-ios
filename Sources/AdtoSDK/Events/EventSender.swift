@@ -54,13 +54,13 @@ extension Core {
   private func batchEnded(
     _ response: HttpResponse, installID sentID: String?, isInstallStuck: Bool, generation: Int
   ) -> BatchOutcome {
+    // The sign-in page of a Wi-Fi network has not taken them, and its no is not AdTo's.
+    guard response.headers["x-request-id"] != nil else { return .keep }
     guard (200..<300).contains(response.status) else {
       guard RetryPolicy.dropsEvents(status: response.status) else { return .keep }
       seams.log.debug("The server refused a batch of events for good (HTTP \(response.status))")
       return .refused
     }
-    // The sign-in page of a Wi-Fi network has not taken them.
-    guard response.headers["x-request-id"] != nil else { return .keep }
     guard canSend(generation) else { return .accepted }
     let answer = Json(response.body)?.object
     if let refused = answer?["rejected"]?.array, !refused.isEmpty {

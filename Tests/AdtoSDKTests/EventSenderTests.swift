@@ -219,13 +219,33 @@ final class EventSenderTests: XCTestCase {
       await h.settle()
       XCTAssertEqual(h.disk.events.count, isKept ? 1 : 0, "\(reply)")
     }
-    // Something in between, such as the sign-in page of a Wi-Fi network, has not taken them.
-    let h = await opened()
-    h.server.tellsTime = false
-    h.adto.trackEvent("a")
-    _ = h.call { await $0.flush() }
-    await h.settle()
-    XCTAssertEqual(h.disk.events.count, 1)
+  }
+
+  /// The sign-in page of a Wi-Fi network or the gateway of a company has not taken them,
+  /// and does not speak for AdTo when it says no.
+  func testAnAnswerThatIsNotFromAdToKeepsTheEventsForTheNextFlush() async {
+    for status in [200, 302, 400, 403, 404, 413, 503] {
+      let h = await opened()
+      h.server.tellsTime = false
+      h.server.reply(to: Self.events, .json("<html>sign in</html>", status: status))
+      h.adto.trackEvent("a")
+      let flush = h.call { await $0.flush() }
+      await h.settle()
+      XCTAssertTrue(flush.isDone, "\(status)")
+      XCTAssertEqual(h.disk.events.count, 1, "\(status)")
+      await h.advance(EventQueue.flushIntervalMs - 1)
+      XCTAssertEqual(h.server.requests(to: Self.events).count, 1, "\(status): not at once")
+      await h.advance(1)
+      XCTAssertEqual(h.server.requests(to: Self.events).count, 2, "\(status)")
+      XCTAssertEqual(h.disk.events.count, 1, "\(status)")
+
+      // The same refusal from AdTo itself is for good.
+      h.server.tellsTime = true
+      h.server.reply(to: Self.events, .error(403, "forbidden"))
+      await h.advance(EventQueue.flushIntervalMs)
+      XCTAssertEqual(h.server.requests(to: Self.events).count, 3, "\(status)")
+      XCTAssertEqual(h.disk.events.count, 0, "\(status)")
+    }
   }
 
   func testTheInstallHearsFromTheAnswer() async {
