@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 
 files=()
 while IFS= read -r file; do files+=("$file"); done < <(
-  find Package.swift HostTests/Package.swift Sources Tests TestApp -name '*.swift' \
+  find Package.swift HostTests/Package.swift Sources Tests TestApp Example -name '*.swift' \
     -not -path 'Sources/AdtoShared/Copied/*' -not -path 'Tests/Shared/*' | sort
 )
 

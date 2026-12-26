@@ -87,6 +87,14 @@ jobs:
         if: matrix.xcode == 27
         run: tool/check_api.sh build/release/Build/Products/Release-iphoneos
 
+      # One Xcode only, the oldest that the package supports.
+      - name: Sample app
+        if: matrix.xcode == 26
+        run: >
+          xcodebuild build -project Example/Example.xcodeproj -scheme Example
+          -destination 'generic/platform=iOS Simulator' -derivedDataPath build/example ONLY_ACTIVE_ARCH=YES
+          SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
+
       - name: Tests on an iOS simulator
         if: matrix.simulator
         run: >

@@ -1,0 +1,14 @@
+// Copy this file to Local.xcconfig and fill it in. Git ignores the copy.
+
+// An SDK key (adto_pub_…) from the dashboard, never the account key.
+ADTO_SDK_KEY =
+// The host of your links as the dashboard shows it, without https://
+ADTO_LINK_HOST = yourname.example.com
+// test or live: diagnostics() then checks that the key belongs to it.
+ADTO_ENVIRONMENT = test
+// For a real iPhone: the ID of your Apple team, and a bundle ID of your own below.
+DEVELOPMENT_TEAM =
+
+// The app as it is in your dashboard, when it is not this one:
+// PRODUCT_BUNDLE_IDENTIFIER = app.adto.sdktest
+// ADTO_URL_SCHEME = adtosdktest

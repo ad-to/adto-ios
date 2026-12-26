@@ -30,6 +30,7 @@ Never report a security problem in public. Write to hello@adto.app with `SECURIT
 | `Tests/FlutterState/` | Files that the Flutter SDK wrote, for the test that this SDK goes on from them |
 | `HostTests/` | A package that compiles the same files for macOS, through symlinks |
 | `TestApp/` | An app for the tests that need the Keychain, the pasteboard or an app bundle |
+| `Example/` | The sample app, with a button for each call. It is not part of the package. Its key is in a file that git ignores, see its README |
 
 ## Checks
 
@@ -45,6 +46,11 @@ swift test --package-path HostTests --scratch-path build/host -Xswiftc -warnings
 # All tests on a simulator
 xcodebuild test -project TestApp/TestApp.xcodeproj -scheme TestApp \
   -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' -derivedDataPath build/simulator \
+  SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
+
+# The sample app, without a key
+xcodebuild build -project Example/Example.xcodeproj -scheme Example \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath build/example ONLY_ACTIVE_ARCH=YES \
   SWIFT_TREAT_WARNINGS_AS_ERRORS=YES SWIFT_SUPPRESS_WARNINGS=NO
 
 # A release build for a device, and what is in it
