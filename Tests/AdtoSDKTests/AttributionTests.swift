@@ -196,7 +196,8 @@ final class AttributionTests: XCTestCase {
         }
         let call = await ask(h)
         let install = try await call.value()
-        XCTAssertNotNil(install, text)
+        // The answer about another phone's install would be wrong, and this one is only being registered.
+        XCTAssertEqual(install == nil, !isOfThisPhone && !saysYes, text)
         isChecked = await h.core { $0.registrar?.isChecked }
         XCTAssertEqual(isChecked, true, text)
         XCTAssertEqual(h.server.installs.count, isOfThisPhone ? 0 : 1, text)
@@ -205,6 +206,31 @@ final class AttributionTests: XCTestCase {
         XCTAssertFalse(!isOfThisPhone && asked(h).contains(["install_id": Self.known]), text)
       }
     }
+  }
+
+  /// The registration goes on by itself, and `installs` tells how it ended.
+  func testAQuestionThatFindsTheFileOfAnotherPhoneDoesNotWaitForTheRegistration() async throws {
+    let h = await later(Self.withoutDeviceID, screen: false)
+    await h.relaunch()
+    h.device.values.installDates?.documentsCreatedMs = 1_798_111_000_000
+    _ = h.device.hold(.installDates)
+    h.adto.initialize(Self.withoutDeviceID)
+    await h.sceneActive()
+    await h.advance(5_000)
+    let heard = h.listenForInstalls()
+    h.device.hold(.installDates).release()
+    let server = h.server.holdAnswers(to: FakeServer.installs)
+    let call = await ask(h)
+    XCTAssertTrue(call.isDone, "no time has passed")
+    guard call.isDone else { return server.release() }
+    let install = try await call.value()
+    XCTAssertNil(install)
+    XCTAssertEqual(asked(h), [])
+    XCTAssertEqual(h.server.installs.count, 1, "it is on its way")
+    server.release()
+    await h.settle()
+    XCTAssertEqual(h.server.installs.count, 1)
+    XCTAssertEqual(heard.withLock { $0.count }, 1)
   }
 
   // MARK: - Collection off

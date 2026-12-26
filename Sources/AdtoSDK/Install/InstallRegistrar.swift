@@ -26,6 +26,8 @@ final class InstallRegistrar: InstallSlot {
   private var timer: (any Cancellable)?
   /// Who waits for the running try.
   private var waiting: [Answer<Void>] = []
+  /// Who only waits until the running try has compared the file with this phone.
+  private var looking: [Answer<Void>] = []
 
   private(set) var registeredThisProcess = false
   /// Whether `store.current` is surely of this phone: a try could compare the two, or
@@ -63,10 +65,10 @@ final class InstallRegistrar: InstallSlot {
     guard let saved = store.saved(), saved.isSettled(nowMs: core.seams.clock.wallMs()) else { return { false } }
     if store.current != nil, !isChecked, core.isCollecting {
       // The phone did not tell its date to the try before. Another one asks again, and
-      // registers the install when the file came with a backup.
+      // registers the install when the file came with a backup. Nobody waits for that.
       start()
       let answer = Answer<Void>()
-      waiting.append(answer)
+      looking.append(answer)
       return {
         await answer.value()
         return false
@@ -143,6 +145,12 @@ final class InstallRegistrar: InstallSlot {
   private func letGo() {
     for answer in waiting { answer.give(()) }
     waiting = []
+    looked()
+  }
+
+  private func looked() {
+    for answer in looking { answer.give(()) }
+    looking = []
   }
 
   // MARK: - One try
@@ -198,6 +206,7 @@ final class InstallRegistrar: InstallSlot {
 
   /// The first step of a try: whether there is something to register.
   fileprivate func begin(_ dates: InstallDates?, generation: Int) -> Beginning {
+    defer { looked() }
     // A no may have ended the read of the dates. A file without them could not be
     // told from that of another install, so none is written.
     guard core.canSend(generation) else { return .over(.failed(.interrupted)) }
