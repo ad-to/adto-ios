@@ -15,7 +15,7 @@ final class InstallRegistrar: InstallSlot {
   /// There is never more than one at a time: two could register the install twice.
   private var isTrying = false
   /// No try will follow in this process, whatever happens. Only `recover` starts
-  /// again.
+  /// again. Not before `isChecked`: then a yes after a no asks the phone again.
   private(set) var isSettled = false
   /// The last try had no connection, so one that works again can start the next.
   private var hadNoConnection = false
@@ -61,6 +61,17 @@ final class InstallRegistrar: InstallSlot {
   func registeredBefore() -> Job<Bool> {
     // The phone is only asked when there is something to compare.
     guard let saved = store.saved(), saved.isSettled(nowMs: core.seams.clock.wallMs()) else { return { false } }
+    if store.current != nil, !isChecked, core.isCollecting {
+      // The phone did not tell its date to the try before. Another one asks again, and
+      // registers the install when the file came with a backup.
+      start()
+      let answer = Answer<Void>()
+      waiting.append(answer)
+      return {
+        await answer.value()
+        return false
+      }
+    }
     let line = core.line
     let generation = core.generation
     return {
@@ -163,7 +174,7 @@ final class InstallRegistrar: InstallSlot {
     endedAtMs = nowMs
     hadNoConnection = false
     if case .settled = end {
-      isSettled = true
+      isSettled = isChecked
     } else if !core.canSend(generation) {
       // It ended because of a no. When a yes followed, that yes is still waiting.
       if core.isCollecting { return start() }

@@ -171,6 +171,42 @@ final class AttributionTests: XCTestCase {
     XCTAssertEqual(failed.server.lines, [])
   }
 
+  /// The phone was slow at the start. The next question, or a yes after a no, reads the date again.
+  func testADateThatDidNotComeInTimeIsReadAgainInTheSameLaunch() async throws {
+    for isOfThisPhone in [true, false] {
+      for saysYes in [false, true] {
+        let text = "this phone: \(isOfThisPhone), a yes: \(saysYes)"
+        let h = await later(Self.withoutDeviceID, screen: false)
+        await h.relaunch()
+        if !isOfThisPhone { h.device.values.installDates?.documentsCreatedMs = 1_798_111_000_000 }
+        _ = h.device.hold(.installDates)
+        h.adto.initialize(Self.withoutDeviceID)
+        await h.sceneActive()
+        await h.advance(5_000)
+        var isChecked = await h.core { $0.registrar?.isChecked }
+        XCTAssertEqual(isChecked, false, text)
+
+        h.device.hold(.installDates).release()
+        if saysYes {
+          try await h.adto.setEnabled(false)
+          try await h.adto.setEnabled(true)
+          await h.settle()
+          isChecked = await h.core { $0.registrar?.isChecked }
+          XCTAssertEqual(isChecked, true, text)
+        }
+        let call = await ask(h)
+        let install = try await call.value()
+        XCTAssertNotNil(install, text)
+        isChecked = await h.core { $0.registrar?.isChecked }
+        XCTAssertEqual(isChecked, true, text)
+        XCTAssertEqual(h.server.installs.count, isOfThisPhone ? 0 : 1, text)
+        let id = await h.core { $0.installID }
+        XCTAssertEqual(id == Self.known, isOfThisPhone, text)
+        XCTAssertFalse(!isOfThisPhone && asked(h).contains(["install_id": Self.known]), text)
+      }
+    }
+  }
+
   // MARK: - Collection off
 
   func testWithCollectionOffNothingIsAsked() async throws {
