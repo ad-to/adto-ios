@@ -137,7 +137,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
 ### 5. Make a link to test with
 
-In **Dashboard → Links**, make a link and set its **iOS deep link path** to a place in your app, such as `products/42`.
+In **Dashboard → Links**, make a link. Under **Advanced options**, set its
+**iOS deep link path** to a place in your app, such as `products/42`.
 Your app gets it as `linkResolution.deepLinkPath`. Below, `YOUR_SLUG` is this link.
 
 ## Open links
@@ -426,7 +427,7 @@ func report(_ result: VerificationResult<Transaction>, price: Double, currency: 
 For a refund, add `transactionType: .refund` and pass the amount that was given back. The server refuses sandbox
 purchases with a live key, so test them with a [test key](#use-a-test-key).
 
-- Events are sent every 30 seconds, or as soon as 20 wait. After a failed send they wait for the next 30 seconds.
+- Events are sent every 30 seconds, or as soon as 20 wait. After a failed send they wait for the next regular one.
   `await Adto.shared.flush()` sends them now.
 - Without a connection they wait on the phone for up to 7 days, at most 1,000 of them.
 - An event over 32 KB is dropped.
@@ -461,8 +462,8 @@ func userAnswered(_ isAllowed: Bool) async {
 
 ## Create links
 
-Each customer has one referral link, or one for each `campaign` that you pass. The first call makes it, and later calls
-give the same one:
+Each customer has one referral link. The first call makes it, and later calls give the same one. `campaign` counts only
+at that first call; without it the campaign is `referral`:
 
 ```swift
 let link = try await Adto.shared.createReferralLink(customerId: user.id)
@@ -531,7 +532,10 @@ let config = AdtoConfig(apiKey: "adto_pub_your_sdk_key")
 Adto.shared.initialize(config)
 ```
 
-Its links are on `t-YOUR_USERNAME.adto.app`, so add `applinks:t-YOUR_USERNAME.adto.app` to the debug build.
+The test environment is a separate account. Its links are on `t-YOUR_USERNAME.adto.app`, so add
+`applinks:t-YOUR_USERNAME.adto.app` to the debug build. Switch to **Test** at the top of the dashboard's sidebar and
+make a link there: an install with the test key never matches a link of your live account. Your apps are copied when you
+create the environment, so make later changes in both.
 
 ### Check the setup
 
@@ -574,9 +578,10 @@ and with the app open.
 
 ### Test an install
 
-1. Save the **App Store URL** and turn on **iOS tap-to-store** in the dashboard.
+1. In the environment whose key this build has, save the **App Store URL**, turn on **iOS tap-to-store**, and use a link
+   from there.
 2. Delete the app from the iPhone.
-3. Tap your link, then **Get the app**. This copies the link.
+3. Tap your link, then **Get** with your app's name. This copies the link.
 4. Install the app from Xcode or the App Store, open it and allow the paste.
 
 `installs` then gives `matched` `true` and `matchSource` `clipboard`. To test again, start at step 2 with a new tap: one
