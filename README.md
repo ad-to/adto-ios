@@ -9,9 +9,9 @@ the user has to install the app first. It tells you which link brought each inst
 purchases and other events.
 
 > [!IMPORTANT]
-> **Not released yet.** The SDK was tried on simulators against the live AdTo server, but not on real iPhones, and on no
-> iOS before 26. The API can still change. For Flutter and React Native apps use
-> [flutter_adto](https://github.com/ad-to/flutter_adto) and
+> **This is a beta.** The SDK was tried against the live AdTo server on simulators and on a real iPhone with iOS 27, but
+> on no iOS before 26, and not yet with an install from the App Store. The API can still change. For Flutter and React
+> Native apps use [flutter_adto](https://github.com/ad-to/flutter_adto) and
 > [react-native-adto](https://github.com/ad-to/react-native-adto).
 
 [Install](#install) • [Setup](#setup) • [Open links](#open-links) • [Install attribution](#install-attribution) • [Events](#customers-and-events) • [Consent](#consent) • [Create links](#create-links) • [Testing](#test-your-setup) • [Common problems](#common-problems)
@@ -27,21 +27,21 @@ An app that moves from our Flutter SDK to this one keeps its install.
 ## Install
 
 In Xcode, choose **File → Add Package Dependencies…** and paste `https://github.com/ad-to/adto-ios`. Set
-**Dependency Rule** to **Branch** and enter `main`. Then add the product **AdtoSDK** to your app's target.
+**Dependency Rule** to **Exact Version** and enter `1.0.0-beta.1`. Then add the product **AdtoSDK** to your app's target.
 
 Or in a `Package.swift`:
 
 ```swift
 dependencies: [
-  .package(url: "https://github.com/ad-to/adto-ios", branch: "main")
+  .package(url: "https://github.com/ad-to/adto-ios", exact: "1.0.0-beta.1")
 ],
 targets: [
   .target(name: "MyApp", dependencies: [.product(name: "AdtoSDK", package: "adto-ios")])
 ]
 ```
 
-A version number comes with the first release. Until then, **File → Packages → Update to Latest Package
-Versions** gets the newest commit.
+While the SDK is a beta, Xcode does not find a new version by itself: change the version when you want a newer one. The
+[changelog](CHANGELOG.md) says what is new.
 
 ## Setup
 
@@ -315,6 +315,7 @@ import AdtoSDK
 
 extension Router {
   // A new loop first gets the current answer again, so remember that the link was opened.
+  // Save this (UserDefaults) if it must hold after a restart too.
   private static var hasOpenedInstallLink = false
 
   func followInstall() async {
