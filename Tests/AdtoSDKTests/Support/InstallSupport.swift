@@ -43,8 +43,8 @@ final class FakeClaims: Sendable {
     let claims: FakeClaims
     init(_ claims: FakeClaims) { self.claims = claims }
 
-    func signals(isRecovery: Bool, isFirstTry: Bool, generation: Int) -> Job<InstallSignals> {
-      claims.add(isRecovery ? "signals of a recovery" : "signals")
+    func signals(for state: InstallState, generation: Int) -> Job<InstallSignals> {
+      claims.add(state.recoveredFrom != nil ? "signals of a recovery" : "signals")
       return { [claims] in
         await claims.hold.wait()
         return claims.signals

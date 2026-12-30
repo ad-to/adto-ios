@@ -382,6 +382,10 @@ without `.appleSearchAdsToken`:
 config.collect = [.deviceTier, .pasteboard]
 ```
 
+To prevent the SDK from reading or sending the token even on the first launch, set `collect` without
+`.appleSearchAdsToken`. The dashboard switch takes effect once the SDK receives the setting. Before then, the SDK may
+send a token, which the server discards when the switch is off. By default only new installs send it.
+
 The list is exact and goes before the dashboard, so `.pasteboard` here turns the paste on whatever the dashboard says.
 
 While Apple Ads is on, include **Advertising Data** in your App Store privacy answers.

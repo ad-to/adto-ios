@@ -136,23 +136,270 @@ final class AppleAdsDefaultTests: XCTestCase {
     XCTAssertEqual(h.server.claims.count, 0)
   }
 
-  // MARK: - An answer to an earlier request
+  // MARK: - A phone that had the app before
 
-  /// The older version's request had no token, and its install stays as it is.
-  func testARegistrationThatAnOlderVersionSentOwesNone() async {
-    for token in [Claims.token, nil] {
-      let h = saved("failed")
-      h.device.values.appleAdsToken = token
-      h.server.reply(to: FakeServer.installs, Claims.answer(["replayed": .bool(true)]))
+  /// Each way to have no new install, with what makes it so.
+  private var oldPhones: [(String, (Harness) -> Void)] {
+    let day: Int64 = 86_400_000
+    let made: Int64 = 1_798_000_000_000
+    func file(_ status: String) -> (Harness) -> Void {
+      { $0.disk[.install] = SavedInstall.text(status, agoMs: day) }
+    }
+    return [
+      ("a registration that failed", file("failed")), ("one that the end of the app cut short", file("pending")),
+      ("one that an older version gave up", file("abandoned")),
+      ("a damaged file", { $0.disk[.install] = #"{"v":2"# }),
+      ("a file of a version that wrote another one", { $0.disk[.install] = #"{"v":1}"# }),
+      ("an update that brings the SDK", { $0.device.values.installDates?.executableCreatedMs = made + 2 * day }),
+      (
+        "such an update after a reinstall",
+        {
+          $0.device.values.installDates?.executableCreatedMs = made + 2 * day
+          $0.device.values.installDates?.firstInstallMs = made - 90 * day
+        }
+      ),
+      ("no install dates", { $0.device.values.installDates = nil }),
+      ("no date of the build", { $0.device.values.installDates?.executableCreatedMs = nil }),
+    ]
+  }
+
+  func testAPhoneThatHadTheAppSendsNoneByDefault() async {
+    for (name, arrange) in oldPhones {
+      let h = harness()
+      arrange(h)
       await open(h)
-      XCTAssertEqual(h.server.installs.count, 1)
+      XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [nil], name)
+      XCTAssertEqual(h.savedInstall?["status"], .string("tracked"), name)
+      XCTAssertNil(h.savedInstall?["asa_owed"], name)
+      await h.relaunch()
+      await open(h)
+      XCTAssertEqual(h.server.claims.count, 0, name)
+      XCTAssertEqual(h.device.count(of: .appleAdsToken), 0, name)
+    }
+  }
+
+  func testItSendsOneWhenTheAppNamesIt() async {
+    for (name, arrange) in oldPhones {
+      let h = harness()
+      arrange(h)
+      await h.open(Claims.withToken)
+      XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [.string(Claims.token)], name)
+      XCTAssertEqual(h.savedInstall?["asa_claimed"], .bool(true), name)
+    }
+  }
+
+  func testATryThatFailsCreatesNoClaimForALaterLaunch() async {
+    let h = saved("failed")
+    h.device.values.appleAdsToken = nil
+    h.server.reply(to: FakeServer.installs, .error(400, "x"))
+    await open(h)
+    XCTAssertEqual(h.savedInstall?["status"], .string("failed"))
+    XCTAssertNil(h.savedInstall?["asa_owed"])
+    h.device.values.appleAdsToken = Claims.token
+    h.server.reply(to: FakeServer.installs, Claims.answer(["replayed": .bool(true)]))
+    for _ in 1...2 {
+      await h.relaunch()
+      await open(h)
+    }
+    XCTAssertEqual(h.server.claims.count, 0)
+    XCTAssertEqual(h.device.count(of: .appleAdsToken), 0)
+  }
+
+  func testAnInstallThatTheServerLostSendsNoneByDefault() async {
+    for isNamed in [false, true] {
+      let h = harness()
+      await h.open(isNamed ? Claims.withToken : Harness.config)
+      h.server.forgetRequests()
+      h.server.reply(to: FakeServer.installs, Claims.answer(id: "new"))
+      await h.core { $0.slots.install.recover(Claims.id) }
+      await h.settle()
+      XCTAssertEqual(h.server.installs.map { $0["recovered_from"] }, [.string(Claims.id)])
+      XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [isNamed ? .string(Claims.token) : nil])
+      XCTAssertEqual(h.device.count(of: .appleAdsToken), isNamed ? 2 : 1)
       XCTAssertNil(h.savedInstall?["asa_owed"])
+    }
+  }
+
+  /// A late read that ends after another install took the place of the new one.
+  func testALateTokenIsNotClaimedForTheInstallThatReplacedIt() async {
+    let h = saved("tracked", Self.owed)
+    let hold = h.device.hold(.appleAdsToken)
+    h.server.reply(to: FakeServer.installs, Claims.answer(id: "new"))
+    await open(h)
+    XCTAssertEqual(hold.waiting, 1)
+    await h.core { $0.slots.install.recover("ins 1") }
+    await h.settle()
+    hold.release()
+    await h.settle()
+    XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [nil])
+    XCTAssertEqual(h.server.claims.count, 0)
+  }
+
+  func testAReinstallCountsAsNew() async {
+    let h = harness()
+    h.device.values.installDates?.firstInstallMs = 1_798_000_000_000 - 90 * 86_400_000
+    await open(h)
+    XCTAssertEqual(h.server.installs.map { $0["install_state"] }, [.string("reinstall")])
+    XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [.string(Claims.token)])
+  }
+
+  // MARK: - The mark of a new install
+
+  func testTheMarkIsSavedBeforeTheRequestAndACrashKeepsIt() async {
+    let h = harness()
+    let answer = h.server.holdAnswers(to: FakeServer.installs)
+    await open(h)
+    XCTAssertEqual(h.server.installs.count, 1)
+    XCTAssertEqual(h.savedInstall?["status"], .string("pending"))
+    XCTAssertEqual(h.savedInstall?["asa_owed"], .bool(true))
+    h.process.close()
+    answer.release()
+    await h.settle()
+    await h.relaunch()
+    await h.advance(120_000)
+    await open(h)
+    XCTAssertEqual(h.server.installs.map { $0["attempt"] }, [.int(2)])
+    XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [.string(Claims.token)])
+  }
+
+  /// One write says both, so also a no before the answer leaves no second claim.
+  func testTheTokenIsNotedInTheWriteThatSaysTracked() async throws {
+    let h = harness()
+    let answer = h.server.holdAnswers(to: FakeServer.installs)
+    await open(h)
+    try await h.adto.setEnabled(false)
+    answer.release()
+    await h.settle()
+    XCTAssertEqual(h.savedInstall?["status"], .string("tracked"))
+    XCTAssertEqual(h.savedInstall?["asa_claimed"], .bool(true))
+    XCTAssertNil(h.savedInstall?["asa_owed"])
+    try await h.adto.setEnabled(true)
+    await h.relaunch()
+    await h.open(Claims.withToken)
+    XCTAssertEqual(h.server.claims.count, 0)
+  }
+
+  func testAnInstallAcceptedWithTheSwitchOffOwesNothing() async {
+    let h = saved("failed", Self.owed)
+    h.saveSettings(Self.off)
+    await open(h)
+    XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [nil])
+    XCTAssertNil(h.savedInstall?["asa_owed"])
+    await h.relaunch()
+    h.saveSettings(["apple_ads_token": .bool(true)])
+    await open(h)
+    XCTAssertEqual(h.server.claims.count, 0)
+    XCTAssertEqual(h.device.count(of: .appleAdsToken), 0)
+  }
+
+  /// The answer to the first request is lost, and the second one gets it again.
+  func testASecondRequestWithTheAnswerToTheFirstStillOwesTheToken() async {
+    for token in [nil, Claims.token] {
+      let h = harness(token)
+      h.server.reply(to: FakeServer.installs, .fails(.timeout), Claims.answer(["replayed": .bool(true)]))
+      await open(h)
+      await h.advance(2_000)
+      XCTAssertEqual(h.server.installs.count, 2)
+      XCTAssertEqual(h.savedInstall?["status"], .string("tracked"))
+      XCTAssertEqual(h.savedInstall?["asa_owed"], .bool(true))
+      XCTAssertEqual(h.savedInstall?["asa_claimed"], .bool(false))
       h.device.values.appleAdsToken = Claims.token
+      await h.relaunch()
+      await open(h)
+      XCTAssertEqual(h.server.claimBodies, [Claims.tokenClaim])
       await h.relaunch()
       await open(h)
       XCTAssertEqual(h.server.claims.count, 0)
     }
   }
+
+  // MARK: - The switch changes during a try
+
+  /// Settings from yesterday with the switch at `isOn`. The server says the other thing
+  /// once the hold is released.
+  private func switching(from isOn: Bool, _ h: Harness) -> Hold {
+    h.saveSettings(["apple_ads_token": .bool(isOn)])
+    h.disk[.serverSettings] = h.disk[.serverSettings]?.replacingOccurrences(
+      of: IsoTime.text(ms: h.time.wallMs()), with: IsoTime.text(ms: h.time.wallMs() - 86_400_000))
+    h.server.reply(
+      to: Self.settings, .json(#"{"app_id":"a","cache_seconds":3600,"apple_ads_token":\#(!isOn)}"#))
+    return h.server.holdAnswers(to: Self.settings)
+  }
+
+  private func nextLaunchClaimsNothing(_ h: Harness) async {
+    await h.relaunch()
+    h.saveSettings(["apple_ads_token": .bool(true)])
+    await open(h)
+    XCTAssertEqual(h.server.claims.count, 0)
+  }
+
+  func testASwitchThatGoesOnDuringATryCountsForTheNextInstall() async {
+    let h = harness()
+    let settings = switching(from: false, h)
+    let deviceID = h.device.hold(.deviceID)
+    await open(h)
+    settings.release()
+    await h.settle()
+    XCTAssertEqual(h.server.installs.count, 0)
+    deviceID.release()
+    await h.settle()
+    XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [nil])
+    XCTAssertNil(h.savedInstall?["asa_owed"])
+    await nextLaunchClaimsNothing(h)
+    XCTAssertEqual(h.device.count(of: .appleAdsToken), 0)
+  }
+
+  func testATokenIsNotSentWhenTheSwitchWentOffAfterTheRead() async {
+    let h = harness()
+    let settings = switching(from: true, h)
+    let deviceID = h.device.hold(.deviceID)
+    await open(h)
+    XCTAssertEqual(h.device.count(of: .appleAdsToken), 1)
+    settings.release()
+    await h.settle()
+    deviceID.release()
+    await h.settle()
+    XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [nil])
+    XCTAssertNil(h.savedInstall?["asa_owed"])
+    XCTAssertEqual(h.savedInstall?["asa_claimed"], .bool(false))
+    await nextLaunchClaimsNothing(h)
+  }
+
+  func testASecondRequestHasNoneWhenTheSwitchWentOffAfterTheFirst() async {
+    for refusal in [FakeServer.Reply.error(503, "busy"), .error(401, "stale_timestamp")] {
+      let h = harness()
+      let settings = switching(from: true, h)
+      h.server.reply(to: FakeServer.installs, refusal, Claims.answer())
+      let answer = h.server.holdAnswers(to: FakeServer.installs)
+      await open(h)
+      XCTAssertEqual(h.server.installs.count, 1)
+      h.server.aheadMs = 3_600_000
+      settings.release()
+      await h.settle()
+      answer.release()
+      await h.advance(2_000)
+      XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [.string(Claims.token), nil], "\(refusal.status)")
+      XCTAssertEqual(h.savedInstall?["status"], .string("tracked"))
+      XCTAssertNil(h.savedInstall?["asa_owed"])
+      XCTAssertEqual(h.savedInstall?["asa_claimed"], .bool(false))
+    }
+  }
+
+  func testALateTokenIsNotClaimedWhenTheSwitchWentOffDuringTheRead() async {
+    let h = saved("tracked", Self.owed)
+    let settings = switching(from: true, h)
+    let read = h.device.hold(.appleAdsToken)
+    await open(h)
+    XCTAssertEqual(read.waiting, 1)
+    settings.release()
+    await h.settle()
+    read.release()
+    await h.settle()
+    XCTAssertEqual(h.server.claims.count, 0)
+    XCTAssertEqual(h.savedInstall?["asa_owed"], .bool(true))
+  }
+
+  // MARK: - An answer to an earlier request
 
   func testARegistrationThatThisVersionSentWithoutItsTokenOwesIt() async {
     let h = harness(nil)
@@ -183,7 +430,9 @@ final class AppleAdsDefaultTests: XCTestCase {
   func testALateReadWaitsForAnIOSWithoutTheMistake() async {
     let versions: [(String?, Bool)] = [
       ("15.8.2", true), ("16.0.3", true), ("16.1", false), ("16.5.1", false), (nil, false), ("16.6", true),
-      ("16.7.10", true), ("17.1", true), ("26.1", true),
+      ("16.7.10", true), ("17", true), ("17.1", true), ("26.1", true),
+      // What can't be read counts as one with the mistake.
+      ("", false), ("unknown", false), ("16", false), ("16.x", false), ("17.x", false), ("17..1", false),
     ]
     for (version, isRead) in versions {
       let h = saved("tracked", Self.owed)
@@ -195,18 +444,22 @@ final class AppleAdsDefaultTests: XCTestCase {
     }
   }
 
-  func testALaterTryAndAnAppFromBeforeTheSDKDoNotReadItThere() async {
-    let later = saved("failed")
-    let update = harness()
-    update.device.values.installDates?.executableCreatedMs = 1_798_000_000_000 + 30 * 86_400_000
-    for h in [later, update] {
-      h.device.values.osVersion = "16.5"
-      await open(h)
-      XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [nil])
-      XCTAssertEqual(h.device.count(of: .appleAdsToken), 0)
-      XCTAssertEqual(h.savedInstall?["asa_owed"], .bool(true))
-    }
-    XCTAssertEqual(update.server.installs.first?["install_state"], .string("update"))
+  func testALaterTryDoesNotReadItThere() async {
+    let h = saved("failed", Self.owed)
+    h.device.values.osVersion = "16.5"
+    await open(h)
+    XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [nil])
+    XCTAssertEqual(h.device.count(of: .appleAdsToken), 0)
+    XCTAssertEqual(h.savedInstall?["asa_owed"], .bool(true))
+  }
+
+  func testWithoutInstallDatesNothingSaysThatItIsNewThere() async {
+    let h = harness()
+    h.device.values.installDates = nil
+    h.device.values.osVersion = "16.5"
+    await open(h)
+    XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [nil])
+    XCTAssertEqual(h.device.count(of: .appleAdsToken), 0)
   }
 
   func testTheAppsOwnListReadsItThereAsBefore() async {

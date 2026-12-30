@@ -15,4 +15,13 @@ enum InstallClassifier {
     }
     return dates.documentsCreatedMs != nil || dates.libraryCreatedMs != nil ? "install" : nil
   }
+
+  /// Whether the phone shows that the app itself is new on it, for what only a new install
+  /// may do by default. Stricter than `state`: the build must not be newer than the app's
+  /// folders by more than the buffer, and a missing date is no evidence. A reinstall is new
+  /// too, but not an update that came after one.
+  static func isNew(_ dates: InstallDates?) -> Bool {
+    guard let executable = dates?.executableCreatedMs, let library = dates?.libraryCreatedMs else { return false }
+    return executable - library <= bufferMs
+  }
 }

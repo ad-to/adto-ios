@@ -19,10 +19,8 @@ final class LateClaims: ClaimsSlot {
   private var pasteboard = Pasteboard.unread
   /// The try that waits for the pasteboard.
   private var waiting: Answer<Void>?
-  /// What the last try took with it.
-  private var sent = (link: false, token: false)
-  /// Whether an earlier try of this install went without the token it wanted.
-  private var wasOwed = false
+  /// Whether the last try took the link with it.
+  private var sentLink = false
 
   init(_ core: Core) {
     self.core = core
@@ -30,11 +28,15 @@ final class LateClaims: ClaimsSlot {
 
   // MARK: - The slot
 
-  func signals(isRecovery: Bool, isFirstTry: Bool, generation: Int) -> Job<InstallSignals> {
+  func signals(for state: InstallState, generation: Int) -> Job<InstallSignals> {
     // A no came since the try began. A read under it gives nothing, and the try after a
     // yes would take that for the answer.
     guard core.canSend(generation) else { return { InstallSignals() } }
-    let readToken = token(isLate: !isFirstTry, generation)
+    let isRecovery = state.recoveredFrom != nil
+    // Decided once for the try: settings that come meanwhile can take the token away
+    // (`InstallRegistrar.take`), never ask for one that was not read.
+    let wantsToken = core.wantsAppleAdsToken
+    let readToken = token(for: state, generation)
     let waitForPasteboard = pasteboardWait(isRecovery: isRecovery, generation: generation)
     let line = core.line
     return {
@@ -42,18 +44,17 @@ final class LateClaims: ClaimsSlot {
       await waitForPasteboard()
       let found = await token
       return await line.run {
-        $0.core.claims?.collect(token: found, isRecovery: isRecovery, generation: generation) ?? InstallSignals()
+        let signals = InstallSignals(appleAdsToken: found, isAppleAdsWanted: wantsToken)
+        return $0.core.claims?.addLink(to: signals, isRecovery: isRecovery, generation: generation) ?? signals
       }
     }
   }
 
-  private func collect(token: String?, isRecovery: Bool, generation: Int) -> InstallSignals {
+  private func addLink(to signals: InstallSignals, isRecovery: Bool, generation: Int) -> InstallSignals {
     guard core.canSend(generation) else { return InstallSignals() }
-    let signals = InstallSignals(pasteboardLink: isRecovery ? nil : link?.url, appleAdsToken: token)
-    sent = (signals.pasteboardLink != nil, token != nil)
-    // Saved before the request, whose answer may never come.
-    wasOwed = core.registrar?.store.current?.isAppleAdsOwed ?? false
-    if token == nil, wantsToken, !wasOwed { core.registrar?.store.change { $0.isAppleAdsOwed = true } }
+    var signals = signals
+    signals.pasteboardLink = isRecovery ? nil : link?.url
+    sentLink = signals.pasteboardLink != nil
     return signals
   }
 
@@ -61,14 +62,8 @@ final class LateClaims: ClaimsSlot {
     // A repeated answer is the one to an earlier request, and the server has not
     // looked at what came with this one.
     let isTaken = !install.replayed
-    if isTaken {
-      if sent.token { appleAdsClaimed() }
-    } else if core.registrar?.store.current?.isAppleAdsOwed != wasOwed {
-      // What that earlier request lacked counts: nothing when an older version made it.
-      core.registrar?.store.change { [wasOwed] in $0.isAppleAdsOwed = wasOwed }
-    }
     guard let link else { return }
-    if sent.link, isTaken || install.isFromPasteboard {
+    if sentLink, isTaken || install.isFromPasteboard {
       pasteboard = .read(nil)
       if install.isFromPasteboard { clear(link, generation: generation) }
     } else {
@@ -78,18 +73,15 @@ final class LateClaims: ClaimsSlot {
 
   func lateClaimAtStart(generation: Int) {
     guard let registrar = core.registrar, registrar.isChecked, let state = registrar.store.current,
-      state.status == .tracked,
-      // An app that names the token claims it until the server has it. When it is on by
-      // default, only for an install that was registered without the one it wanted: those
-      // from before that default stay as they are.
-      core.config?.appleAdsSetting == nil ? state.isAppleAdsOwed : !state.isAppleAdsClaimed
+      state.status == .tracked, mayClaimToken
     else { return }
-    let readToken = token(isLate: true, generation)
+    let readToken = token(for: state, generation)
     core.start { line in
       guard let token = await readToken() else { return }
       await line.run {
         $0.core.claims?.claim(
-          ["claim_source": .string("late_referrer"), "asa_token": .string(token)], generation: generation
+          ["claim_source": .string("late_referrer"), "asa_token": .string(token)], generation: generation,
+          isWanted: { $0.claims?.mayClaimToken == true }
         ) { core, _ in core.claims?.appleAdsClaimed() }
       }
     }
@@ -103,18 +95,24 @@ final class LateClaims: ClaimsSlot {
 
   // MARK: - Apple Ads
 
-  /// The app decides first, then the account, and else it is on.
-  private var wantsToken: Bool {
-    guard let config = core.config else { return false }
-    return config.appleAdsSetting ?? core.serverSettings.current?.appleAdsToken ?? true
+  /// Whether the install that counts now still has to send its token. An app that names the
+  /// token claims it until the server has it. By default only a new install that owes it
+  /// does. Asked again before the request: the switch can have gone off during the read, and
+  /// another install can have taken the place of this one.
+  private var mayClaimToken: Bool {
+    guard core.wantsAppleAdsToken, let state = core.registrar?.store.current else { return false }
+    return core.config?.appleAdsSetting == nil ? state.isAppleAdsOwed : !state.isAppleAdsClaimed
   }
 
-  /// - Parameter isLate: every read but that of a new install's first try.
-  private func token(isLate: Bool, _ generation: Int) -> Job<String?> {
-    guard wantsToken else { return { nil } }
+  /// By default only for an install with the mark: a phone that had the app before sends
+  /// nothing. An app that names the token gets it for every install.
+  private func token(for state: InstallState, _ generation: Int) -> Job<String?> {
+    let isDefault = core.config?.appleAdsSetting == nil
+    guard core.wantsAppleAdsToken, !isDefault || state.isAppleAdsOwed else { return { nil } }
     let line = core.line
-    // Where a read resets conversion values, a late one needs an app that asks for it.
-    let mustBeHarmless = isLate && core.config?.appleAdsSetting == nil
+    // Where a read resets conversion values, only the first try comes before another part of
+    // the app has set some. A later read needs an app that asks for it.
+    let mustBeHarmless = isDefault && !(state.status == .pending && state.attempt == 1)
     return {
       await line.seams.within(Self.tokenLimitMs) {
         await line.read(generation: generation) {
@@ -128,12 +126,13 @@ final class LateClaims: ClaimsSlot {
 
   /// Whether a read of the token resets the SKAdNetwork 4 conversion values that the app has
   /// set before. Kochava and Singular found it in August 2023; Apple says iOS 16.6 fixes it.
-  /// Conversion values of that kind exist from iOS 16.1. A version that could not be read
-  /// counts as one that does.
+  /// Conversion values of that kind exist from iOS 16.1. A version that can't be read counts
+  /// as one that does.
   static func tokenResetsConversionValues(on osVersion: String?) -> Bool {
-    guard let osVersion else { return true }
-    let parts = osVersion.split(separator: ".").map { Int($0) }
-    guard parts.count > 1, parts[0] == 16, let minor = parts[1] else { return false }
+    let parts = osVersion?.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) } ?? []
+    guard let major = parts.first, let major, !parts.contains(nil) else { return true }
+    guard major == 16 else { return false }
+    guard parts.count > 1, let minor = parts[1] else { return true }
     return 1..<6 ~= minor
   }
 
@@ -217,13 +216,15 @@ final class LateClaims: ClaimsSlot {
   /// - Parameter next: runs when the server has answered for good, also when it does not
   ///   know the install and so says nothing about it. Until then the signal is open.
   private func claim(
-    _ signal: JsonObject, generation: Int, then next: @escaping @Sendable (Core, AdtoInstall?) -> Void
+    _ signal: JsonObject, generation: Int, isWanted: @escaping @Sendable (Core) -> Bool = { _ in true },
+    then next: @escaping @Sendable (Core, AdtoInstall?) -> Void
   ) {
     guard let id = registeredID else { return }
     core.start { line in
       let call = ApiCall(
         method: .post, path: "/api/v1/app-installs/\(UrlText.component(id))/claim", body: { _ in signal },
-        origin: .sdk(generation: generation), timeoutMs: Self.timeoutMs, isWanted: { $0.claims?.registeredID == id })
+        origin: .sdk(generation: generation), timeoutMs: Self.timeoutMs,
+        isWanted: { $0.claims?.registeredID == id && isWanted($0) })
       // An answer without the server's id is from something in between.
       guard let response = try? await ApiClient(line).send(call), response.headers["x-request-id"] != nil,
         (200..<300).contains(response.status) || response.status == 404
@@ -246,6 +247,12 @@ extension AdtoInstall {
 }
 
 extension Core {
+  /// The app decides about the Apple Ads token first, then the account, and else it is on.
+  var wantsAppleAdsToken: Bool {
+    guard let config else { return false }
+    return config.appleAdsSetting ?? serverSettings.current?.appleAdsToken ?? true
+  }
+
   /// This part itself, for its own jobs.
   fileprivate var claims: LateClaims? { slots.claims as? LateClaims }
 }

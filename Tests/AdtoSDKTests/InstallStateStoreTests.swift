@@ -191,6 +191,58 @@ final class InstallStateStoreTests: XCTestCase {
     }
   }
 
+  // MARK: - The Apple Ads token that a new install owes
+
+  private static let new = InstallDates(executableCreatedMs: 1_000 - 3 * day, libraryCreatedMs: 1_000)
+
+  func testOnlyTheFirstTryOfANewInstallOwesAToken() throws {
+    let cases: [(executable: Int64?, library: Int64?, isNew: Bool)] = [
+      (1_000 - 3 * Self.day, 1_000, true), (1_000 + Self.day, 1_000, true), (1_001 + Self.day, 1_000, false),
+      (nil, 1_000, false), (1_000, nil, false),
+    ]
+    for (executable, library, isNew) in cases {
+      disk[.install] = nil
+      restart()
+      let dates = InstallDates(executableCreatedMs: executable, libraryCreatedMs: library)
+      XCTAssertEqual(try started(begin(dates)).isAppleAdsOwed, isNew)
+      XCTAssertEqual(try json()["asa_owed"], isNew ? .bool(true) : nil)
+    }
+    disk[.install] = nil
+    restart()
+    XCTAssertFalse(try started(begin()).isAppleAdsOwed)
+    // Not a later try, whatever the phone says then.
+    store.failed(.other, nowMs: Self.start)
+    XCTAssertFalse(try started(begin(Self.new)).isAppleAdsOwed)
+    store.registered("i", isTokenOpen: true, nowMs: Self.start)
+    XCTAssertNil(try json()["asa_owed"])
+  }
+
+  func testAFileThatCannotBeReadIsOfAnInstallFromBefore() throws {
+    disk[.install] = "{"
+    XCTAssertFalse(try started(begin(Self.new)).isAppleAdsOwed)
+    disk.failReads(of: .install)
+    restart()
+    XCTAssertFalse(try started(begin(Self.new)).isAppleAdsOwed)
+  }
+
+  func testWhatIsOwedOutlivesTriesAndEndsWithTheToken() throws {
+    let cases: [(hasToken: Bool, isOpen: Bool, isOwed: Bool)] = [
+      (true, false, false), (false, true, true), (false, false, false),
+    ]
+    for (hasToken, isOpen, isOwed) in cases {
+      disk[.install] = nil
+      restart()
+      _ = begin(Self.new)
+      store.failed(.other, nowMs: Self.start)
+      restart()
+      XCTAssertTrue(try started(begin()).isAppleAdsOwed)
+      store.registered("i", hasToken: hasToken, isTokenOpen: isOpen, nowMs: Self.start)
+      restart()
+      XCTAssertEqual(store.saved()?.isAppleAdsOwed, isOwed)
+      XCTAssertEqual(store.saved()?.isAppleAdsClaimed, hasToken)
+    }
+  }
+
   func testWhatOtherSDKsKeepInTheFileStays() throws {
     let kept: JsonObject = [
       "referrer_claimed": .bool(true), "referrer_status": .string("organic"), "referrer_launches": .int(2),
@@ -227,7 +279,7 @@ final class InstallStateStoreTests: XCTestCase {
       XCTAssertEqual(state.documentsCreatedMs, 1_000)
       XCTAssertTrue(state.isReferrerClaimed)
       XCTAssertEqual(state.referrerStatus, "not_android")
-      XCTAssertTrue(state.isAppleAdsClaimed)
+      XCTAssertFalse(state.isAppleAdsClaimed, "that was the token of the lost one")
       XCTAssertFalse(state.isAppleAdsOwed)
       XCTAssertFalse(state.isReferrerSent)
       XCTAssertEqual(state.referrerLaunches, 0)

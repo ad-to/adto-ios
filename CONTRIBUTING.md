@@ -119,6 +119,9 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
 - **The install waits for no signal without a limit.** What comes later is claimed, for the install
   that the record of the registration names at that moment, never for an id that only
   `getAttributionData` was told. Only an answer with the server's id says that the server has it.
+- **By default only a new install sends the Apple Ads token.** The write that starts the first try of one
+  sets `asa_owed`, and nothing else does. Without a `collect` list every read needs it, so a phone that had
+  the app before sends nothing. The write that says `tracked` settles it.
 - **`identify` saves the customer, then the event, then the values.** The saved values stop a repeat,
   so they come last: a process that ends in between must not lose the customer or the event. Their
   text is the same in all AdTo SDKs.

@@ -33,8 +33,6 @@ extension InstallReads {
   static func all(
     _ line: AdtoLine, dates: InstallDates?, state: InstallState, generation: Int
   ) async -> InstallReads {
-    let isRecovery = state.recoveredFrom != nil
-    let isFirstTry = state.attempt == 1 && !isRecovery && dates.flatMap(InstallClassifier.state) != "update"
     let seams = line.seams
     let device = seams.device
     let (hasDeviceTier, appInfo, id, signals) = await line.run { line in
@@ -42,7 +40,7 @@ extension InstallReads {
       return (
         core.config?.collectsDeviceTier ?? false, core.device.appInfo(generation: generation),
         core.device.deviceID(generation: generation),
-        core.slots.claims.signals(isRecovery: isRecovery, isFirstTry: isFirstTry, generation: generation)
+        core.slots.claims.signals(for: state, generation: generation)
       )
     }
     @Sendable func read<Value: Sendable>(_ isWanted: Bool = true, _ read: @escaping Job<Value?>) async -> Value? {

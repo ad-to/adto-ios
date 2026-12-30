@@ -37,9 +37,11 @@ struct InstallState: Equatable, Sendable {
   var isReferrerSent = false
   /// The server has the Apple Ads token.
   var isAppleAdsClaimed = false
-  /// A try of an SDK with the token on by default went without the token it wanted. Only
-  /// then does a later launch claim one that the app did not ask for itself. A file
-  /// without this field says no: an older version, which had it off by default, wrote it.
+  /// A new install whose Apple Ads token the server is not known to have. When the app does
+  /// not name the token itself, only such an install sends it. Set once, in the write that
+  /// starts its first try, kept over tries and launches, and settled when the registration
+  /// ends. Nothing else sets it, so the file of an older version, an update and an install
+  /// that the server lost never have it.
   var isAppleAdsOwed = false
   /// The id that the server no longer knew. This registration replaces it.
   var recoveredFrom: String?
@@ -141,12 +143,19 @@ final class InstallStateStore {
     return Json(data)?.object.flatMap { InstallState($0) }
   }
 
+  private var hasFile: Bool {
+    do { return try files.read(.install) != nil } catch { return true }
+  }
+
   /// Decides about a try, and notes it when it starts.
   func begin(_ dates: InstallDates?, nowMs: Int64) -> Decision {
-    guard var state = saved(), state.isOfThisPhone(dates) else {
+    let found = saved()
+    guard var state = found, state.isOfThisPhone(dates) else {
+      // A file that can't be read is a sign of an install that was here before.
+      let isNew = (found != nil || !hasFile) && InstallClassifier.isNew(dates)
       let state = InstallState(
         status: .pending, attemptID: Self.newID(), attempt: 1, createdAtMs: nowMs, attemptedAtMs: nowMs,
-        documentsCreatedMs: dates?.documentsCreatedMs)
+        documentsCreatedMs: dates?.documentsCreatedMs, isAppleAdsOwed: isNew)
       save(state)
       return .start(state)
     }
@@ -173,7 +182,12 @@ final class InstallStateStore {
     return .start(state)
   }
 
-  func registered(_ installID: String, nowMs: Int64) {
+  /// The server has the install.
+  ///
+  /// - Parameter hasToken: with its Apple Ads token.
+  /// - Parameter isTokenOpen: without it, or nobody knows, and the token was wanted. A new
+  ///   install then still owes it.
+  func registered(_ installID: String, hasToken: Bool = false, isTokenOpen: Bool = false, nowMs: Int64) {
     change { state in
       state.status = .tracked
       state.trackedAtMs = nowMs
@@ -181,6 +195,8 @@ final class InstallStateStore {
       state.lastError = nil
       state.isReferrerClaimed = true
       state.referrerStatus = InstallBody.referrerStatus
+      if hasToken { state.isAppleAdsClaimed = true }
+      if !isTokenOpen { state.isAppleAdsOwed = false }
     }
   }
 
@@ -199,8 +215,7 @@ final class InstallStateStore {
       InstallState(
         status: .failed, attemptID: Self.newID(), attempt: 0, createdAtMs: nowMs,
         documentsCreatedMs: old?.documentsCreatedMs, isReferrerClaimed: old?.isReferrerClaimed ?? false,
-        referrerStatus: old?.referrerStatus, isAppleAdsClaimed: old?.isAppleAdsClaimed ?? false,
-        recoveredFrom: lostID))
+        referrerStatus: old?.referrerStatus, recoveredFrom: lostID))
   }
 
   /// Does nothing before the first try of this process.

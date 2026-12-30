@@ -29,6 +29,9 @@ final class InstallRegistrar: InstallSlot {
   /// Who only waits until the running try has compared the file with this phone.
   private var looking: [Answer<Void>] = []
 
+  /// What the last request took with it: the one that the server answers.
+  private var sent = InstallSignals()
+
   private(set) var registeredThisProcess = false
   /// Whether `store.current` is surely of this phone: a try could compare the two, or
   /// this process registered it. When the phone does not tell its date in time, only
@@ -228,12 +231,25 @@ final class InstallRegistrar: InstallSlot {
     }
   }
 
+  /// In the step that signs a request: what may go with it now. The switch for the Apple
+  /// Ads token can have gone off since the read.
+  fileprivate func take(_ signals: InstallSignals) -> InstallSignals {
+    sent = signals
+    if !core.wantsAppleAdsToken {
+      sent.appleAdsToken = nil
+      sent.isAppleAdsWanted = false
+    }
+    return sent
+  }
+
   /// The server has the install. This counts after a no too, or the next yes would
   /// register it again.
   fileprivate func registered(_ install: AdtoInstall, id: String, generation: Int) {
     // The file with the state of the install first: it alone is enough for the next
-    // launch.
-    store.registered(id, nowMs: core.seams.clock.wallMs())
+    // launch. A repeated answer is about an earlier request, which may have had no token.
+    let hasToken = sent.appleAdsToken != nil && !install.replayed
+    store.registered(
+      id, hasToken: hasToken, isTokenOpen: sent.isAppleAdsWanted && !hasToken, nowMs: core.seams.clock.wallMs())
     core.state.setInstallID(id)
     registeredThisProcess = true
     isChecked = true
@@ -296,7 +312,12 @@ private struct InstallTry: Sendable {
 
   private func post(_ state: InstallState, _ reads: InstallReads) async -> Answer {
     let call = ApiCall(
-      method: .post, path: "/api/v1/app-installs", body: { InstallBody.json(state, reads, $0) },
+      method: .post, path: "/api/v1/app-installs",
+      body: { core in
+        var reads = reads
+        if let registrar = core.registrar { reads.signals = registrar.take(reads.signals) }
+        return InstallBody.json(state, reads, core)
+      },
       origin: .sdk(generation: generation), timeoutMs: Self.timeoutMs)
     let response: HttpResponse?
     do throws(TransportException) {
