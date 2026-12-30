@@ -274,8 +274,7 @@ private struct InstallTry: Sendable {
     case .over(let end): return end
     case nil: return .settled
     }
-    let reads = await InstallReads.all(
-      line, dates: dates, isRecovery: state.recoveredFrom != nil, generation: generation)
+    let reads = await InstallReads.all(line, dates: dates, state: state, generation: generation)
     var answer = await post(state, reads)
     if case .failed(let failure, let retryAfterMs, isFromElsewhere: false) = answer, failure.isWorthASecondRequest,
       retryAfterMs ?? 0 <= Self.maxRetryAfterMs,

@@ -62,7 +62,9 @@ public enum AdtoCollection: Sendable {
   /// until the install is registered. iOS may ask the user. By default as set in
   /// the dashboard, else on.
   case pasteboard
-  /// The Apple Ads attribution token. No question to the user. Off by default.
+  /// The Apple Ads attribution token, which tells which Apple Ads campaign brought the
+  /// install. No question to the user and no advertising id. By default as set in the
+  /// dashboard, else on. In the App Store privacy answers it is Advertising Data.
   case appleSearchAdsToken
 }
 
@@ -107,7 +109,8 @@ extension AdtoConfig {
   }
 
   var collectsDeviceTier: Bool { collect?.contains(.deviceTier) ?? true }
-  var collectsAppleSearchAdsToken: Bool { collect?.contains(.appleSearchAdsToken) ?? false }
+  /// Nil leaves it to the dashboard, and then to the default, which is on.
+  var appleAdsSetting: Bool? { collect?.contains(.appleSearchAdsToken) }
   /// Nil leaves it to the dashboard, and then to the default, which is on.
   var pasteboardSetting: Bool? { collect?.contains(.pasteboard) }
 }

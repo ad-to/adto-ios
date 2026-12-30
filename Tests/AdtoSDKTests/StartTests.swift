@@ -463,7 +463,7 @@ private final class CountingClaims: Sendable {
   private final class Slot: ClaimsSlot {
     let counter: CountingClaims
     init(_ counter: CountingClaims) { self.counter = counter }
-    func signals(isRecovery: Bool, generation: Int) -> Job<InstallSignals> { { InstallSignals() } }
+    func signals(isRecovery: Bool, isFirstTry: Bool, generation: Int) -> Job<InstallSignals> { { InstallSignals() } }
     func afterRegistered(_ install: AdtoInstall, generation: Int) {}
     func lateClaimAtStart(generation: Int) { counter.state.withLock { $0 += 1 } }
     func collectionOff() {}

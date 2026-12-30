@@ -194,7 +194,8 @@ final class InstallStateStoreTests: XCTestCase {
   func testWhatOtherSDKsKeepInTheFileStays() throws {
     let kept: JsonObject = [
       "referrer_claimed": .bool(true), "referrer_status": .string("organic"), "referrer_launches": .int(2),
-      "referrer_sent": .bool(true), "asa_claimed": .bool(true), "recovered_from": .string("lost"),
+      "referrer_sent": .bool(true), "asa_claimed": .bool(true), "asa_owed": .bool(true),
+      "recovered_from": .string("lost"),
     ]
     disk[.install] = SavedInstall.text("failed", agoMs: 0, kept)
     _ = begin()
@@ -207,6 +208,7 @@ final class InstallStateStoreTests: XCTestCase {
     store.registered("lost", nowMs: Self.start)
     store.change {
       $0.isAppleAdsClaimed = true
+      $0.isAppleAdsOwed = true
       $0.isReferrerSent = true
       $0.referrerLaunches = 3
     }
@@ -226,6 +228,7 @@ final class InstallStateStoreTests: XCTestCase {
       XCTAssertTrue(state.isReferrerClaimed)
       XCTAssertEqual(state.referrerStatus, "not_android")
       XCTAssertTrue(state.isAppleAdsClaimed)
+      XCTAssertFalse(state.isAppleAdsOwed)
       XCTAssertFalse(state.isReferrerSent)
       XCTAssertEqual(state.referrerLaunches, 0)
     }

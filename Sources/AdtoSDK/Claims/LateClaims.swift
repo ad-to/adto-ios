@@ -21,6 +21,8 @@ final class LateClaims: ClaimsSlot {
   private var waiting: Answer<Void>?
   /// What the last try took with it.
   private var sent = (link: false, token: false)
+  /// Whether an earlier try of this install went without the token it wanted.
+  private var wasOwed = false
 
   init(_ core: Core) {
     self.core = core
@@ -28,11 +30,11 @@ final class LateClaims: ClaimsSlot {
 
   // MARK: - The slot
 
-  func signals(isRecovery: Bool, generation: Int) -> Job<InstallSignals> {
+  func signals(isRecovery: Bool, isFirstTry: Bool, generation: Int) -> Job<InstallSignals> {
     // A no came since the try began. A read under it gives nothing, and the try after a
     // yes would take that for the answer.
     guard core.canSend(generation) else { return { InstallSignals() } }
-    let readToken = token(generation)
+    let readToken = token(isLate: !isFirstTry, generation)
     let waitForPasteboard = pasteboardWait(isRecovery: isRecovery, generation: generation)
     let line = core.line
     return {
@@ -49,6 +51,9 @@ final class LateClaims: ClaimsSlot {
     guard core.canSend(generation) else { return InstallSignals() }
     let signals = InstallSignals(pasteboardLink: isRecovery ? nil : link?.url, appleAdsToken: token)
     sent = (signals.pasteboardLink != nil, token != nil)
+    // Saved before the request, whose answer may never come.
+    wasOwed = core.registrar?.store.current?.isAppleAdsOwed ?? false
+    if token == nil, wantsToken, !wasOwed { core.registrar?.store.change { $0.isAppleAdsOwed = true } }
     return signals
   }
 
@@ -56,7 +61,12 @@ final class LateClaims: ClaimsSlot {
     // A repeated answer is the one to an earlier request, and the server has not
     // looked at what came with this one.
     let isTaken = !install.replayed
-    if isTaken, sent.token { appleAdsClaimed() }
+    if isTaken {
+      if sent.token { appleAdsClaimed() }
+    } else if core.registrar?.store.current?.isAppleAdsOwed != wasOwed {
+      // What that earlier request lacked counts: nothing when an older version made it.
+      core.registrar?.store.change { [wasOwed] in $0.isAppleAdsOwed = wasOwed }
+    }
     guard let link else { return }
     if sent.link, isTaken || install.isFromPasteboard {
       pasteboard = .read(nil)
@@ -68,9 +78,13 @@ final class LateClaims: ClaimsSlot {
 
   func lateClaimAtStart(generation: Int) {
     guard let registrar = core.registrar, registrar.isChecked, let state = registrar.store.current,
-      state.status == .tracked, !state.isAppleAdsClaimed
+      state.status == .tracked,
+      // An app that names the token claims it until the server has it. When it is on by
+      // default, only for an install that was registered without the one it wanted: those
+      // from before that default stay as they are.
+      core.config?.appleAdsSetting == nil ? state.isAppleAdsOwed : !state.isAppleAdsClaimed
     else { return }
-    let readToken = token(generation)
+    let readToken = token(isLate: true, generation)
     core.start { line in
       guard let token = await readToken() else { return }
       await line.run {
@@ -89,18 +103,45 @@ final class LateClaims: ClaimsSlot {
 
   // MARK: - Apple Ads
 
-  private func token(_ generation: Int) -> Job<String?> {
-    guard core.config?.collectsAppleSearchAdsToken == true else { return { nil } }
+  /// The app decides first, then the account, and else it is on.
+  private var wantsToken: Bool {
+    guard let config = core.config else { return false }
+    return config.appleAdsSetting ?? core.serverSettings.current?.appleAdsToken ?? true
+  }
+
+  /// - Parameter isLate: every read but that of a new install's first try.
+  private func token(isLate: Bool, _ generation: Int) -> Job<String?> {
+    guard wantsToken else { return { nil } }
     let line = core.line
+    // Where a read resets conversion values, a late one needs an app that asks for it.
+    let mustBeHarmless = isLate && core.config?.appleAdsSetting == nil
     return {
       await line.seams.within(Self.tokenLimitMs) {
-        await line.read(generation: generation) { await line.seams.device.appleAdsToken() }
+        await line.read(generation: generation) {
+          let device = line.seams.device
+          if mustBeHarmless, Self.tokenResetsConversionValues(on: await device.osVersion()) { return nil }
+          return await device.appleAdsToken()
+        }
       }
     }
   }
 
+  /// Whether a read of the token resets the SKAdNetwork 4 conversion values that the app has
+  /// set before. Kochava and Singular found it in August 2023; Apple says iOS 16.6 fixes it.
+  /// Conversion values of that kind exist from iOS 16.1. A version that could not be read
+  /// counts as one that does.
+  static func tokenResetsConversionValues(on osVersion: String?) -> Bool {
+    guard let osVersion else { return true }
+    let parts = osVersion.split(separator: ".").map { Int($0) }
+    guard parts.count > 1, parts[0] == 16, let minor = parts[1] else { return false }
+    return 1..<6 ~= minor
+  }
+
   private func appleAdsClaimed() {
-    core.registrar?.store.change { $0.isAppleAdsClaimed = true }
+    core.registrar?.store.change {
+      $0.isAppleAdsClaimed = true
+      $0.isAppleAdsOwed = false
+    }
   }
 
   // MARK: - The pasteboard

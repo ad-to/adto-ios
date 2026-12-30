@@ -60,7 +60,9 @@ protocol ClaimsSlot: AnyObject {
   ///
   /// - Parameter isRecovery: the install was registered before, so the
   ///   pasteboard is left alone.
-  func signals(isRecovery: Bool, generation: Int) -> Job<InstallSignals>
+  /// - Parameter isFirstTry: the first try for an install that is new on this phone. All
+  ///   others can come after another part of the app has set conversion values.
+  func signals(isRecovery: Bool, isFirstTry: Bool, generation: Int) -> Job<InstallSignals>
   /// The server answered the install.
   func afterRegistered(_ install: AdtoInstall, generation: Int)
   /// A later launch, after its first screen. Not called when this one registered the
@@ -176,7 +178,7 @@ final class NoInstall: InstallSlot {
 }
 
 final class NoClaims: ClaimsSlot {
-  func signals(isRecovery: Bool, generation: Int) -> Job<InstallSignals> { { InstallSignals() } }
+  func signals(isRecovery: Bool, isFirstTry: Bool, generation: Int) -> Job<InstallSignals> { { InstallSignals() } }
   func afterRegistered(_ install: AdtoInstall, generation: Int) {}
   func lateClaimAtStart(generation: Int) {}
   func collectionOff() {}

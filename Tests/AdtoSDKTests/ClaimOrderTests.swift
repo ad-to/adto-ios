@@ -67,7 +67,7 @@ final class ClaimOrderTests: XCTestCase {
     let h = harness()
     let token = h.device.hold(.appleAdsToken)
     await h.open(Claims.withToken)
-    let old = await h.core { $0.slots.claims.signals(isRecovery: false, generation: $0.generation) }
+    let old = await h.core { $0.slots.claims.signals(isRecovery: false, isFirstTry: true, generation: $0.generation) }
     try await h.adto.setEnabled(false)
     try await h.adto.setEnabled(true)
     await h.settle()

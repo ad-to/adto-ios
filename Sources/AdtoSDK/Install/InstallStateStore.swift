@@ -37,6 +37,10 @@ struct InstallState: Equatable, Sendable {
   var isReferrerSent = false
   /// The server has the Apple Ads token.
   var isAppleAdsClaimed = false
+  /// A try of an SDK with the token on by default went without the token it wanted. Only
+  /// then does a later launch claim one that the app did not ask for itself. A file
+  /// without this field says no: an older version, which had it off by default, wrote it.
+  var isAppleAdsOwed = false
   /// The id that the server no longer knew. This registration replaces it.
   var recoveredFrom: String?
 }
@@ -60,7 +64,8 @@ extension InstallState {
       documentsCreatedMs: json["package_first_install_ts"]?.int,
       isReferrerClaimed: json["referrer_claimed"]?.bool ?? false, referrerStatus: json["referrer_status"]?.string,
       referrerLaunches: count("referrer_launches") ?? 0, isReferrerSent: json["referrer_sent"]?.bool ?? false,
-      isAppleAdsClaimed: json["asa_claimed"]?.bool ?? false, recoveredFrom: json["recovered_from"]?.string)
+      isAppleAdsClaimed: json["asa_claimed"]?.bool ?? false, isAppleAdsOwed: json["asa_owed"]?.bool ?? false,
+      recoveredFrom: json["recovered_from"]?.string)
   }
 
   var json: JsonObject {
@@ -82,6 +87,7 @@ extension InstallState {
       "referrer_launches": .int(referrerLaunches),
       "referrer_sent": .bool(isReferrerSent),
       "asa_claimed": .bool(isAppleAdsClaimed),
+      "asa_owed": isAppleAdsOwed ? .bool(true) : nil,
       "recovered_from": Json(recoveredFrom),
       "plugin_version": .string(SDKVersion.current),
     ]

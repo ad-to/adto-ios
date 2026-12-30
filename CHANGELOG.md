@@ -4,6 +4,23 @@ All notable changes to adto-ios are listed here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **The Apple Ads token is now on by default**, so the dashboard shows which Apple Ads campaign brought an
+  install without a change in your code. The user sees no question, and the advertising id is still never
+  read.
+  - **To turn it off:** use the Apple Ads switch in the dashboard (Apps → your app → Integrations), or a
+    `collect` list without `.appleSearchAdsToken`. The list is exact, as before: it goes before the switch,
+    so an app that already has one sees no change.
+  - **App Store privacy answers:** include Advertising Data (linked to the user, not used for tracking, for
+    analytics and developer advertising). The privacy manifest of the package now has it.
+  - Installs from before this version send no token after the update. When the token was not ready at the
+    first launch, a later launch sends it.
+  - On iOS 16.1 to 16.5 a read of the token resets SKAdNetwork conversion values that were set before it.
+    There only the first try of a new install reads it, unless `collect` names it.
+
 ## [1.0.0-beta.1] - 2026-12-26
 
 The first version. It was tried against the live AdTo server on simulators and on a real
