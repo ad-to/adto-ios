@@ -79,10 +79,14 @@ final class LateClaims: ClaimsSlot {
     core.start { line in
       guard let token = await readToken() else { return }
       await line.run {
+        guard $0.core.registrar?.store.current?.attemptID == state.attemptID else { return }
         $0.core.claims?.claim(
           ["claim_source": .string("late_referrer"), "asa_token": .string(token)], generation: generation,
-          isWanted: { $0.claims?.mayClaimToken == true }
-        ) { core, _ in core.claims?.appleAdsClaimed() }
+          isWanted: { $0.registrar?.store.current?.attemptID == state.attemptID && $0.claims?.mayClaimToken == true }
+        ) { core, _ in
+          guard core.registrar?.store.current?.attemptID == state.attemptID else { return }
+          core.claims?.appleAdsClaimed()
+        }
       }
     }
   }

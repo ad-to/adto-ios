@@ -364,8 +364,11 @@ From iOS 16 on, iOS can ask the user to allow the paste. The install waits up to
 a later one still counts. To never read the pasteboard, leave it out of the `collect` setting, which is an exact list:
 
 ```swift
-config.collect = [.deviceTier, .appleSearchAdsToken]
+config.collect = [.deviceTier]
 ```
+
+This also turns off Apple Ads. Adding `.appleSearchAdsToken` explicitly enables reads even on older installs and
+overrides the dashboard switch. On iOS 16.1 through 16.5 those reads can reset SKAdNetwork conversion values.
 
 Then also set **Pasteboard read at first launch** to **Off** in **Dashboard → Apps → your app → Advanced**. Otherwise
 iPhone taps still get a page that copies a link which nothing reads.

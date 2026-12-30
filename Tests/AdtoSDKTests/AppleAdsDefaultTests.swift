@@ -160,6 +160,10 @@ final class AppleAdsDefaultTests: XCTestCase {
       ),
       ("no install dates", { $0.device.values.installDates = nil }),
       ("no date of the build", { $0.device.values.installDates?.executableCreatedMs = nil }),
+      (
+        "a Documents folder from long before the build",
+        { $0.device.values.installDates?.documentsCreatedMs = made - 90 * day }
+      ),
     ]
   }
 
@@ -235,11 +239,78 @@ final class AppleAdsDefaultTests: XCTestCase {
     XCTAssertEqual(h.server.claims.count, 0)
   }
 
+  /// The same for an app that names the token, which claims it also without the mark.
+  func testATokenThatTheAppAskedForIsNotClaimedForTheInstallThatReplacedIt() async {
+    let h = saved("tracked")
+    let first = h.device.hold(.appleAdsToken)
+    h.server.reply(to: FakeServer.installs, Claims.answer(id: "new"))
+    await h.open(Claims.withToken)
+    XCTAssertEqual(first.waiting, 1)
+    // The new registration has no token of its own, so it still wants one.
+    let second = h.device.hold(.appleAdsToken)
+    h.device.values.appleAdsToken = nil
+    await h.core { $0.slots.install.recover("ins 1") }
+    await h.settle()
+    second.release()
+    await h.settle()
+    XCTAssertEqual(h.savedInstall?["install_id"], .string("new"))
+    h.device.values.appleAdsToken = Claims.token
+    first.release()
+    await h.settle()
+    XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [nil])
+    XCTAssertEqual(h.server.claims.count, 0)
+    XCTAssertEqual(h.savedInstall?["asa_claimed"], .bool(false))
+  }
+
+  func testWithoutTheDateOfDocumentsTheOtherTwoDecide() async {
+    let h = harness()
+    h.device.values.installDates?.documentsCreatedMs = nil
+    await open(h)
+    XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [.string(Claims.token)])
+  }
+
   func testAReinstallCountsAsNew() async {
     let h = harness()
     h.device.values.installDates?.firstInstallMs = 1_798_000_000_000 - 90 * 86_400_000
     await open(h)
     XCTAssertEqual(h.server.installs.map { $0["install_state"] }, [.string("reinstall")])
+    XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [.string(Claims.token)])
+  }
+
+  // MARK: - The start of the first try can't be saved
+
+  func testATryThatIsNotSavedDoesNotReadTheTokenAndStillRegisters() async {
+    let h = harness()
+    h.device.values.osVersion = "16.5"
+    h.disk.failWrites(of: .install)
+    await open(h)
+    XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [nil])
+    XCTAssertEqual(h.device.count(of: .appleAdsToken), 0)
+    // Nothing was read, so the launch after it is the first to do so.
+    h.disk.failWrites(of: .install, false)
+    h.server.forgetRequests()
+    await h.relaunch()
+    await open(h)
+    XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [.string(Claims.token)])
+    XCTAssertEqual(h.device.count(of: .appleAdsToken), 1)
+  }
+
+  func testARetryOfItInTheSameProcessIsTheNextTryOfTheSameInstall() async {
+    let h = harness()
+    h.device.values.osVersion = "16.5"
+    h.disk.failWrites(of: .install)
+    h.server.reply(to: FakeServer.installs, .error(503, "x"), .error(503, "x"), Claims.answer())
+    await open(h)
+    await h.advance(35_000)
+    XCTAssertEqual(h.server.installs.map { $0["attempt"] }, [.int(1), .int(1), .int(2)])
+    XCTAssertEqual(h.server.attemptIDs.count, 1)
+    XCTAssertEqual(h.device.count(of: .appleAdsToken), 0)
+  }
+
+  func testTheAppsOwnListReadsItInATryThatIsNotSavedToo() async {
+    let h = harness()
+    h.disk.failWrites(of: .install)
+    await h.open(Claims.withToken)
     XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [.string(Claims.token)])
   }
 

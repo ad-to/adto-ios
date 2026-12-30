@@ -41,4 +41,21 @@ final class InstallClassifierTests: XCTestCase {
     XCTAssertNil(state(first: 0))
     XCTAssertNil(state())
   }
+
+  func testANewInstallHasABuildThatIsNotNewerThanEitherFolderByMoreThanADay() {
+    let day = Self.day
+    let cases: [(executable: Int64?, library: Int64?, documents: Int64?, isNew: Bool)] = [
+      (-30 * day, 0, nil, true), (day, 0, 0, true), (day + 1, 0, nil, false), (day + 1, 0, day, false),
+      // Documents is from before the build: the app was here, whatever Library says.
+      (0, 0, -day, true), (0, 0, -day - 1, false), (nil, 0, 0, false), (0, nil, 0, false), (nil, nil, nil, false),
+    ]
+    for item in cases {
+      func ms(_ days: Int64?) -> Int64? { days.map { Self.start + $0 } }
+      let dates = InstallDates(
+        executableCreatedMs: ms(item.executable), libraryCreatedMs: ms(item.library),
+        documentsCreatedMs: ms(item.documents), firstInstallMs: nil, latestInstallMs: nil)
+      XCTAssertEqual(InstallClassifier.isNew(dates), item.isNew, "\(item)")
+    }
+    XCTAssertFalse(InstallClassifier.isNew(nil))
+  }
 }

@@ -153,10 +153,15 @@ final class InstallStateStore {
     guard var state = found, state.isOfThisPhone(dates) else {
       // A file that can't be read is a sign of an install that was here before.
       let isNew = (found != nil || !hasFile) && InstallClassifier.isNew(dates)
-      let state = InstallState(
+      var state = InstallState(
         status: .pending, attemptID: Self.newID(), attempt: 1, createdAtMs: nowMs, attemptedAtMs: nowMs,
         documentsCreatedMs: dates?.documentsCreatedMs, isAppleAdsOwed: isNew)
-      save(state)
+      // The next launch must know of this try before it reads the token by default: on some
+      // iOS versions only the first one may (`LateClaims.token`).
+      if !save(state), state.isAppleAdsOwed {
+        state.isAppleAdsOwed = false
+        current = state
+      }
       return .start(state)
     }
     current = state
@@ -226,9 +231,17 @@ final class InstallStateStore {
   }
 
   /// What can't be saved still counts in this process.
-  private func save(_ state: InstallState) {
+  ///
+  /// - Returns: whether it was saved.
+  @discardableResult
+  private func save(_ state: InstallState) -> Bool {
     current = state
-    try? files.write(Json.object(state.json).data, to: .install)
+    do {
+      try files.write(Json.object(state.json).data, to: .install)
+      return true
+    } catch {
+      return false
+    }
   }
 
   private static func newID() -> String { UUID().uuidString.lowercased() }
