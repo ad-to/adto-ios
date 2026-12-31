@@ -82,11 +82,13 @@ final class TrackingTests: XCTestCase {
   /// iOS answered without showing the question, so the app may ask again.
   func testAQuestionThatWasNotShownLeavesTheStatusOpen() async {
     let phone = FakePhone(.notDetermined, answer: .notDetermined)
-    var status = await Tracking(phone: phone).request()
+    let tracking = Tracking(phone: phone)
+    var status = await tracking.request()
     XCTAssertEqual(status, .notDetermined)
     phone.answer(with: .authorized)
-    status = await Tracking(phone: phone).request()
+    status = await tracking.request()
     XCTAssertEqual(status, .authorized)
+    XCTAssertEqual(phone.entries, ["active", "ask", "active", "ask"])
   }
 
   // MARK: - Two calls at once
