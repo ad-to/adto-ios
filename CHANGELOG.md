@@ -19,8 +19,9 @@ privacy answers need **Advertising Data**. To keep it off, use the Apple Ads swi
   - **To turn it off:** use the Apple Ads switch in the dashboard (Integrations → Apple Ads), or a
     `collect` list without `.appleSearchAdsToken`. The list is exact, as before: it goes before the switch,
     so an app that already has one sees no change.
-  - **App Store privacy answers:** include Advertising Data (linked to the user, not used for tracking, for
-    analytics and developer advertising). The privacy manifest of the package now has it.
+  - **App Store privacy answers:** include Advertising Data (linked to the user, for analytics and developer
+    advertising). The privacy manifest of the package now has it. The SDK itself uses none of it for tracking.
+    If you connect an ad network in the dashboard, check your App Store answers for that too.
   - **On the first launch:** to prevent the SDK from reading or sending the token even then, set `collect`
     without `.appleSearchAdsToken`. The dashboard switch takes effect once the SDK receives the setting.
     Before then, the SDK may send a token, which the server discards when the switch is off.
@@ -36,8 +37,9 @@ privacy answers need **Advertising Data**. To keep it off, use the Apple Ads swi
   that of a gateway on the way. The token is now sent again at the next launch.
 - **The privacy manifest did not list all that the SDK sends.** New in it: Coarse Location (the place AdTo
   finds from the IP address; the SDK never asks for the location), Product Interaction, Other Diagnostic
-  Data and Other Data Types. Your app's events (Other Usage Data) are now marked as linked to the user. The
-  SDK sends nothing new, but compare your App Store privacy answers with the list.
+  Data and Other Data Types. Your app's events (Other Usage Data) are now marked as linked to the user.
+  Device ID and User ID now also name App Functionality. The SDK sends nothing new, but compare your App
+  Store privacy answers with the list.
 
 ## [1.0.0-beta.1] - 2026-12-26
 
