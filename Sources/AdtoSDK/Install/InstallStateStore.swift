@@ -43,8 +43,10 @@ struct InstallState: Equatable, Sendable {
   /// ends. Nothing else sets it, so the file of an older version, an update and an install
   /// that the server lost never have it.
   var isAppleAdsOwed = false
-  /// Whether Apple's reports about ads were begun for this install. Nil: it is not new.
+  /// Whether Apple's reports about ads were begun for this install. Nil: it is not surely new.
   var appleAdReports: AppleAdReports.State?
+  /// The domain and the code of the error with which iOS answered.
+  var appleAdReportsError: String?
   /// The id that the server no longer knew. This registration replaces it.
   var recoveredFrom: String?
 }
@@ -70,6 +72,7 @@ extension InstallState {
       referrerLaunches: count("referrer_launches") ?? 0, isReferrerSent: json["referrer_sent"]?.bool ?? false,
       isAppleAdsClaimed: json["asa_claimed"]?.bool ?? false, isAppleAdsOwed: json["asa_owed"]?.bool ?? false,
       appleAdReports: json["apple_ad_reports"]?.string.map { AppleAdReports.State(saved: $0) },
+      appleAdReportsError: json["apple_ad_reports_error"]?.string,
       recoveredFrom: json["recovered_from"]?.string)
   }
 
@@ -94,6 +97,7 @@ extension InstallState {
       "asa_claimed": .bool(isAppleAdsClaimed),
       "asa_owed": isAppleAdsOwed ? .bool(true) : nil,
       "apple_ad_reports": Json(appleAdReports?.text),
+      "apple_ad_reports_error": appleAdReportsError.map(Json.string),
       "recovered_from": Json(recoveredFrom),
       "plugin_version": .string(SDKVersion.current),
     ]
@@ -156,10 +160,11 @@ final class InstallStateStore {
     let found = saved()
     guard var state = found, state.isOfThisPhone(dates) else {
       // A file that can't be read is a sign of an install that was here before.
-      let isNew = (found != nil || !hasFile) && InstallClassifier.isNew(dates)
+      let hasNoTrace = found != nil || !hasFile
       var state = InstallState(
         status: .pending, attemptID: Self.newID(), attempt: 1, createdAtMs: nowMs, attemptedAtMs: nowMs,
-        documentsCreatedMs: dates?.documentsCreatedMs, isAppleAdsOwed: isNew, appleAdReports: isNew ? .open : nil)
+        documentsCreatedMs: dates?.documentsCreatedMs, isAppleAdsOwed: hasNoTrace && InstallClassifier.isNew(dates),
+        appleAdReports: hasNoTrace && InstallClassifier.isSurelyNew(dates) ? .open : nil)
       // The next launch must know of this try before it reads the token by default: on some
       // iOS versions only the first one may (`LateClaims.token`).
       if !save(state), state.isAppleAdsOwed {
@@ -224,7 +229,8 @@ final class InstallStateStore {
       InstallState(
         status: .failed, attemptID: Self.newID(), attempt: 0, createdAtMs: nowMs,
         documentsCreatedMs: old?.documentsCreatedMs, isReferrerClaimed: old?.isReferrerClaimed ?? false,
-        referrerStatus: old?.referrerStatus, appleAdReports: old?.appleAdReports, recoveredFrom: lostID))
+        referrerStatus: old?.referrerStatus, appleAdReports: old?.appleAdReports,
+        appleAdReportsError: old?.appleAdReportsError, recoveredFrom: lostID))
   }
 
   /// Does nothing before the first try of this process.

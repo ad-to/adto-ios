@@ -33,6 +33,8 @@ manifest() { # <app> <target> <manifest in Sources>
 }
 manifest TestApp AdtoShared AdtoShared/Copied/PrivacyInfo.xcprivacy
 manifest TestAppAdId AdtoShared AdtoShared/Copied/PrivacyInfo.xcprivacy
+manifest TestApp AdtoSDK AdtoSDK/PrivacyInfo.xcprivacy
+manifest TestAppAdId AdtoSDK AdtoSDK/PrivacyInfo.xcprivacy
 manifest TestAppAdId AdtoAdId AdtoAdId/PrivacyInfo.xcprivacy
 [ ! -e "$products/TestApp.app/adto-ios_AdtoAdId.bundle" ] || problem "TestApp has the privacy manifest of AdtoAdId"
 

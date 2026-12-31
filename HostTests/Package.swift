@@ -18,9 +18,9 @@ let package = Package(
     .target(name: "AdtoInstall", swiftSettings: [.swiftLanguageMode(.v5)]),
     .testTarget(
       name: "AdtoInstallTests", dependencies: ["AdtoInstall"], swiftSettings: [.swiftLanguageMode(.v5)]),
-    .target(name: "AdtoSDK"),
+    // The manifests are tested as files, and packed by the main package.
+    .target(name: "AdtoSDK", exclude: ["PrivacyInfo.xcprivacy"]),
     .testTarget(name: "AdtoSDKTests", dependencies: ["AdtoSDK"]),
-    // The manifest is tested as a file, and packed by the main package.
     .target(name: "AdtoAdId", dependencies: ["AdtoSDK"], exclude: ["PrivacyInfo.xcprivacy"]),
     .testTarget(name: "AdtoAdIdTests", dependencies: ["AdtoAdId"]),
   ],

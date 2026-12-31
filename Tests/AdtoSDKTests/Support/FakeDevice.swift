@@ -27,6 +27,8 @@ final class FakeDevice: DeviceAccess {
     /// In the Info.plist.
     var infoTexts: [String: String] = [:]
     var infoSwitches: [String: Bool] = [:]
+    /// In the UserDefaults of the app.
+    var savedSwitches: [String: Bool] = [:]
     /// Of other SDKs in the app.
     var classes: Set<String> = []
     var adReports = AdReportsAnswer.registered
@@ -99,6 +101,7 @@ final class FakeDevice: DeviceAccess {
   func urlSchemes() -> [String] { values.urlSchemes }
   func infoText(_ key: String) -> String? { values.infoTexts[key] }
   func infoSwitch(_ key: String) -> Bool? { values.infoSwitches[key] }
+  func savedSwitch(_ key: String) -> Bool? { values.savedSwitches[key] }
   func hasClass(_ name: String) -> Bool { values.classes.contains(name) }
 
   func startAdReports(if isAllowed: @escaping @Sendable () -> Bool) async -> AdReportsAnswer {

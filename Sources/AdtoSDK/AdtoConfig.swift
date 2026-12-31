@@ -93,11 +93,13 @@ public enum AdtoCollection: Sendable {
   ///
   /// It happens once, only when the app's Info.plist has
   /// `NSAdvertisingAttributionReportEndpoint` or `AttributionCopyEndpoint`, only for a new
-  /// install, and only while collection is on. A later `setEnabled(false)` does not take it back.
+  /// install of at most 60 days, and only while collection is on. A later `setEnabled(false)`
+  /// does not take it back.
   ///
   /// Next to another SDK that sets conversion values, such as Adjust's or Meta's, this one
-  /// leaves it to the other. A `collect` list with this value does it all the same. It does not
-  /// go before the dashboard: off there is off.
+  /// leaves it to the other. **A `collect` list with this value sets it all the same, and its 0
+  /// can replace a value of the other SDK.** So name it next to one only when the SKAdNetwork
+  /// part of that SDK is off. It does not go before the dashboard: off there is off.
   case appleAdReports
 }
 

@@ -30,7 +30,10 @@ protocol DeviceAccess: Sendable {
   /// A Boolean in the app's Info.plist, and nil for a value of another type.
   func infoSwitch(_ key: String) -> Bool?
 
-  /// Whether the app has an Objective-C class with this name.
+  /// A Boolean in the app's own UserDefaults, and nil for a value of another type.
+  func savedSwitch(_ key: String) -> Bool?
+
+  /// Whether the app has a class with this name. One of Swift is `Module.Name`.
   func hasClass(_ name: String) -> Bool
 
   /// Whether the pasteboard has a link. iOS asks the user nothing for this.
@@ -77,6 +80,8 @@ enum AdReportsAnswer: Equatable, Sendable {
   /// It was not allowed any more, and iOS was not called.
   case notCalled
   case registered
-  /// - Parameter reason: for the log. It names nobody.
-  case failed(_ reason: String)
+  /// Before iOS 15.4 there is only a method that Apple has deprecated, and it was not called.
+  case tooOld
+  /// - Parameter error: its domain and its code, which name nobody.
+  case failed(_ error: String)
 }

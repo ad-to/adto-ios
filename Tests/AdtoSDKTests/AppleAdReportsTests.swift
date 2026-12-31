@@ -7,7 +7,10 @@ import XCTest
 final class AppleAdReportsTests: XCTestCase {
   private static let settings = "/api/v1/sdk-config"
   private static let endpoint = "NSAdvertisingAttributionReportEndpoint"
+  private static let hour: Int64 = 3_600_000
   private static let day: Int64 = 86_400_000
+  /// The day of the install on the phone of the tests.
+  private static let installed: Int64 = 1_798_000_000_000
 
   /// A new install of an app that asks for copies and has no other SDK for ads. The settings
   /// are there from before.
@@ -42,6 +45,7 @@ final class AppleAdReportsTests: XCTestCase {
   private func calls(_ h: Harness) -> Int { h.device.count(of: .adReports) }
   /// What each request that registers the install said.
   private func said(_ h: Harness) -> [String?] { h.server.installs.map { $0["apple_ad_reports"]?.string } }
+  private func errors(_ h: Harness) -> [String?] { h.server.installs.map { $0["apple_ad_reports_error"]?.string } }
 
   private func check(
     _ h: Harness, calls count: Int, _ words: [String?], _ name: String = "", file: StaticString = #filePath,
@@ -189,6 +193,42 @@ final class AppleAdReportsTests: XCTestCase {
     XCTAssertEqual(calls(h), 1)
   }
 
+  func testTheErrorOfIOSGoesWithTheInstall() async {
+    let h = harness { $0.adReports = .failed("SKANErrorDomain 10") }
+    h.server.reply(to: FakeServer.installs, .error(503, "x"), .error(503, "x"), Claims.answer())
+    await h.open(Harness.config)
+    await h.advance(5_000)
+    check(h, calls: 1, ["failed", "failed"])
+    XCTAssertEqual(errors(h), ["SKANErrorDomain 10", "SKANErrorDomain 10"])
+    // The next launch still knows it.
+    await h.relaunch()
+    await h.advance(120_000)
+    await h.open(Harness.config)
+    check(h, calls: 1, ["failed"])
+    XCTAssertEqual(errors(h), ["SKANErrorDomain 10"])
+  }
+
+  func testWithoutAnErrorTheInstallNamesNone() async {
+    for answer in [AdReportsAnswer.registered, .tooOld] {
+      let h = harness { $0.adReports = answer }
+      await h.open(Harness.config)
+      XCTAssertEqual(errors(h), [nil], "\(answer)")
+    }
+  }
+
+  func testAPhoneBeforeIOS154HasAWordOfItsOwn() async {
+    let h = harness { $0.adReports = .tooOld }
+    await h.open(Harness.config)
+    XCTAssertEqual(said(h), ["ios_too_old"])
+    // Decided at the first launch, also when the phone gets a newer iOS.
+    h.device.values.adReports = .registered
+    let before = calls(h)
+    await h.relaunch()
+    await h.open(Harness.config)
+    XCTAssertEqual(calls(h), before)
+    XCTAssertEqual(h.savedInstall?["apple_ad_reports"], .string("ios_too_old"))
+  }
+
   func testAnErrorIsLoggedAndNotTriedAgain() async {
     let h = harness { $0.adReports = .failed("SKANErrorDomain 10") }
     var config = Harness.config
@@ -242,6 +282,11 @@ final class AppleAdReportsTests: XCTestCase {
         "an update that brings the SDK",
         { $0.device.values.installDates?.executableCreatedMs = 1_798_000_000_000 + 2 * Self.day }
       ),
+      (
+        "an update on the day of the install",
+        { $0.device.values.installDates?.executableCreatedMs = Self.installed + Self.hour + 1 }
+      ),
+      ("no date of a folder", { $0.device.values.installDates?.documentsCreatedMs = nil }),
       ("no install dates", { $0.device.values.installDates = nil }),
       ("no date of the build", { $0.device.values.installDates?.executableCreatedMs = nil }),
     ]
@@ -256,6 +301,53 @@ final class AppleAdReportsTests: XCTestCase {
         XCTAssertEqual(calls(h), 0, name)
       }
     }
+  }
+
+  /// A build that arrives while the app is being installed, or one that was made long before.
+  func testABuildThatIsNotNewerThanTheInstallByMoreThanAnHourCalls() async {
+    for executableMs in [Self.installed + Self.hour, Self.installed - 30 * Self.day] {
+      let h = harness { $0.installDates?.executableCreatedMs = executableMs }
+      await h.open(Harness.config)
+      check(h, calls: 1, ["registered"], "\(executableMs)")
+    }
+  }
+
+  /// Apple takes the first value for 60 days after the install.
+  func testSixtyDaysAfterTheInstallThereIsNoFirstCall() async {
+    for (isLate, word) in [(false, "registered"), (true, "too_late")] {
+      for config in [Harness.config, Self.named] {
+        let h = harness()
+        let installedMs = h.time.wallMs() - 60 * Self.day + (isLate ? 0 : 1)
+        h.device.values.installDates = InstallDates(
+          executableCreatedMs: installedMs, libraryCreatedMs: installedMs, documentsCreatedMs: installedMs,
+          firstInstallMs: installedMs, latestInstallMs: installedMs)
+        await h.open(config)
+        check(h, calls: isLate ? 0 : 1, [word])
+      }
+    }
+  }
+
+  func testAYesSixtyDaysAfterTheInstallIsTooLate() async throws {
+    let h = harness()
+    await h.open(enabled: false)
+    await h.advance(58 * Self.day)
+    try await h.adto.setEnabled(true)
+    await h.settle()
+    check(h, calls: 0, ["too_late"])
+  }
+
+  /// The settings never came, and now they do.
+  func testAnOpenInstallIsOverAfterSixtyDays() async {
+    let h = withoutSettings(.error(503, "x"))
+    await h.open(Harness.config)
+    XCTAssertEqual(h.savedInstall?["apple_ad_reports"], .string("open"))
+    await h.close()
+    await h.advance(58 * Self.day)
+    h.server.reply(to: Self.settings, Self.answer())
+    await h.relaunch()
+    await h.open(Harness.config)
+    XCTAssertEqual(calls(h), 0)
+    XCTAssertEqual(h.savedInstall?["apple_ad_reports"], .string("too_late"))
   }
 
   func testAnUpdateOfARegisteredInstallNeverCalls() async {
@@ -354,6 +446,26 @@ final class AppleAdReportsTests: XCTestCase {
     try await h.adto.setEnabled(true)
     await h.settle()
     XCTAssertEqual(calls(h), 1)
+  }
+
+  /// Nothing was called for it, and it is still a new install.
+  func testAYesInALaterLaunchStillCallsOnce() async throws {
+    for isRegistered in [true, false] {
+      let h = withoutSettings(Self.answer(delayMs: 5_000))
+      if !isRegistered { h.server.reply(to: FakeServer.installs, .error(503, "x")) }
+      await h.open(Harness.config)
+      await h.advance(4_000)
+      try await h.adto.setEnabled(false)
+      await h.relaunch()
+      await h.open(Harness.config)
+      await h.advance(120_000)
+      XCTAssertEqual(calls(h), 0)
+      XCTAssertEqual(h.savedInstall?["apple_ad_reports"], .string("open"))
+      try await h.adto.setEnabled(true)
+      await h.advance(20_000)
+      XCTAssertEqual(calls(h), 1)
+      XCTAssertEqual(h.savedInstall?["apple_ad_reports"], .string("registered"))
+    }
   }
 
   /// The mark is there and iOS was not called. That is sure, so a yes can still do it.
@@ -463,6 +575,46 @@ final class AppleAdReportsTests: XCTestCase {
     }
   }
 
+  /// The dashboard may have changed since they were saved.
+  func testSettingsThatAreNoLongerFreshAreNoAnswer() async {
+    for config in [Harness.config, Self.named] {
+      for (saved, isOn) in [(true, false), (false, true), (true, true)] {
+        let h = harness()
+        h.saveSettings(["apple_ad_reports": .bool(saved)])
+        await h.advance(Self.hour)
+        h.server.reply(to: Self.settings, Self.answer(["apple_ad_reports": .bool(isOn)], delayMs: 10_000))
+        await h.open(config)
+        check(h, calls: 0, [nil], "saved \(saved), now \(isOn)")
+        await h.advance(10_000)
+        check(h, calls: isOn ? 1 : 0, [nil], "saved \(saved), now \(isOn)")
+        XCTAssertEqual(h.savedInstall?["apple_ad_reports"], .string(isOn ? "registered" : "off"))
+      }
+    }
+  }
+
+  func testAYesDaysLaterWaitsForTheSettingsOfToday() async throws {
+    let h = harness()
+    await h.open(enabled: false)
+    await h.advance(3 * Self.day)
+    h.server.reply(to: Self.settings, Self.answer(["apple_ad_reports": .bool(false)], delayMs: 5_000))
+    try await h.adto.setEnabled(true)
+    await h.settle()
+    XCTAssertEqual(calls(h), 0)
+    await h.advance(5_000)
+    XCTAssertEqual(calls(h), 0)
+    XCTAssertEqual(h.savedInstall?["apple_ad_reports"], .string("off"))
+  }
+
+  /// The server may say that they are only good for this moment.
+  func testSettingsThatAreNotKeptCountWhenTheyCome() async {
+    for delayMs: Int64 in [0, 10_000] {
+      let h = withoutSettings(Self.answer(["cache_seconds": .int(0)], delayMs: delayMs))
+      await h.open(Harness.config)
+      await h.advance(20_000)
+      XCTAssertEqual(calls(h), 1, "\(delayMs)")
+    }
+  }
+
   func testWithoutAnAnswerThereIsNoCallUntilALaunchThatGetsOne() async {
     let h = withoutSettings(.error(503, "x"))
     await h.open(Harness.config)
@@ -487,6 +639,21 @@ final class AppleAdReportsTests: XCTestCase {
     h.server.reply(to: Self.settings, Self.answer())
     await h.advance(40_000)
     XCTAssertEqual(h.server.installs.count, 3)
+    XCTAssertEqual(calls(h), 1)
+    XCTAssertEqual(h.server.requests(to: Self.settings).count, 2)
+  }
+
+  /// The same when there are old ones.
+  func testAConnectionThatComesBackReplacesOldSettings() async {
+    let h = harness()
+    await h.advance(Self.hour)
+    h.server.reply(to: Self.settings, .fails(.connection))
+    h.server.reply(to: FakeServer.installs, .fails(.connection), .fails(.connection), Claims.answer())
+    await h.open(Harness.config)
+    await h.advance(5_000)
+    XCTAssertEqual(calls(h), 0)
+    h.server.reply(to: Self.settings, Self.answer())
+    await h.advance(40_000)
     XCTAssertEqual(calls(h), 1)
     XCTAssertEqual(h.server.requests(to: Self.settings).count, 2)
   }
@@ -539,15 +706,29 @@ final class AppleAdReportsTests: XCTestCase {
 
   // MARK: - Other SDKs
 
-  private static let others: [(classes: [String], word: String, offSwitch: String?)] = [
-    (["ADJSKAdNetwork"], "left_to_adjust", nil), (["AppsFlyerLib"], "left_to_appsflyer", nil),
-    (["Singular"], "left_to_singular", nil), (["BNCSKAdNetwork"], "left_to_branch", nil),
-    (["KVAMeasurement"], "left_to_kochava", nil), (["KVATracker"], "left_to_kochava", nil),
-    (["TenjinSDK"], "left_to_tenjin", nil),
-    (["FIRAnalytics"], "left_to_firebase", "GOOGLE_ANALYTICS_REGISTRATION_WITH_AD_NETWORK_ENABLED"),
-    (["FBSDKAppEvents"], "left_to_meta", "FacebookSKAdNetworkReportEnabled"),
-    (["TikTokBusiness"], "left_to_tiktok", nil),
+  private static let others: [(classes: [String], word: String, offSwitch: String?)] =
+    [
+      (["ADJSKAdNetwork"], "left_to_adjust", nil), (["ADJConfig"], "left_to_adjust", nil),
+      (["AppsFlyerLib"], "left_to_appsflyer", nil), (["AFSDKLessClient"], "left_to_appsflyer", nil),
+      (["Singular"], "left_to_singular", nil), (["BNCSKAdNetwork"], "left_to_branch", nil),
+      (["KVAMeasurement"], "left_to_kochava", nil), (["KVATracker"], "left_to_kochava", nil),
+      (["TenjinSDK"], "left_to_tenjin", nil),
+      (["FIRAnalytics"], "left_to_firebase", "GOOGLE_ANALYTICS_REGISTRATION_WITH_AD_NETWORK_ENABLED"),
+      (["APMAnalytics"], "left_to_firebase", "GOOGLE_ANALYTICS_REGISTRATION_WITH_AD_NETWORK_ENABLED"),
+      (["FBSDKAppEvents"], "left_to_meta", "FacebookSKAdNetworkReportEnabled"),
+      (["TikTokBusiness"], "left_to_tiktok", nil),
+    ] + small.map { ([$0], "left_to_other", nil) }
+
+  private static let small = [
+    "Airbridge.Airbridge", "AirBridge", "AMASKAdNetworkRequestor", "YMMSKAdNetworkRequestor", "AffiseStoreKitWrapper",
+    "JustTrackSDK.JustTrackSdkImpl", "SESKAdNetwork", "ADTSKAdNetwork", "SAAKAppAdsKit", "LinkrunnerKit.LinkrunnerSDK",
+    "LinkrunnerRNBridge", "FPAnalytics", "RNSKAdNetwork", "SKAdNetworkModule",
+    "ExpoSkadnetworkModule.ExpoSkadnetworkModule",
   ]
+
+  func testEveryNameInTheListIsTested() {
+    XCTAssertEqual(Set(OtherAdSDK.all.flatMap(\.classes)), Set(Self.others.flatMap(\.classes)))
+  }
 
   func testNextToAnotherSDKItStaysSilentAlsoWhenThatIsGoneLater() async {
     for (classes, word, _) in Self.others {
@@ -582,6 +763,27 @@ final class AppleAdReportsTests: XCTestCase {
     }
   }
 
+  /// Meta's SDK looks for its switch in the UserDefaults first, and saves it there when the app
+  /// sets it in code.
+  func testMetaCountsAsOffOnlyWhenNothingSaysOn() async {
+    let key = "FacebookSKAdNetworkReportEnabled"
+    let cases: [(plist: Bool?, saved: Bool?, isOff: Bool)] = [
+      (false, nil, true), (false, false, true), (false, true, false), (nil, true, false), (nil, false, false),
+      (true, false, false), (nil, nil, false),
+    ]
+    for (plist, saved, isOff) in cases {
+      let h = harness {
+        $0.classes = ["FBSDKAppEvents"]
+        $0.infoSwitches[key] = plist
+        $0.savedSwitches[key] = saved
+      }
+      await h.open(Harness.config)
+      check(
+        h, calls: isOff ? 1 : 0, [isOff ? "registered" : "left_to_meta"],
+        "Info.plist \(String(describing: plist)), saved \(String(describing: saved))")
+    }
+  }
+
   func testOneThatIsTurnedOffDoesNotHideAnother() async {
     let h = harness {
       $0.classes = ["FBSDKAppEvents", "FIRAnalytics", "TikTokBusiness"]
@@ -608,6 +810,19 @@ final class AppleAdReportsTests: XCTestCase {
       await h.open(Self.named)
       check(h, calls: 1, ["registered"], word)
     }
+  }
+
+  /// Apple wants a reason for each app that has the call in it.
+  func testThePrivacyManifestSaysWhyTheUserDefaultsAreRead() throws {
+    var root = URL(fileURLWithPath: #filePath).resolvingSymlinksInPath()
+    for _ in 0..<3 { root.deleteLastPathComponent() }
+    let data = try Data(contentsOf: root.appendingPathComponent("Sources/AdtoSDK/PrivacyInfo.xcprivacy"))
+    let manifest = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+    XCTAssertEqual(manifest["NSPrivacyTracking"] as? Bool, false)
+    let read = try XCTUnwrap(manifest["NSPrivacyAccessedAPITypes"] as? [[String: Any]])
+    XCTAssertEqual(
+      read.map { $0["NSPrivacyAccessedAPIType"] as? String }, ["NSPrivacyAccessedAPICategoryUserDefaults"])
+    XCTAssertEqual(read.map { $0["NSPrivacyAccessedAPITypeReasons"] as? [String] }, [["CA92.1"]])
   }
 
   // MARK: - The words

@@ -23,6 +23,9 @@ final class ServerSettings {
   /// Nil until the server has answered, in this launch or an earlier one.
   var current: SdkSettings? { store.settings }
 
+  /// Whether `current` is new enough that no request is needed.
+  var isFresh: Bool { store.isFresh(nowMs: core.seams.clock.wallMs()) }
+
   /// Reads the file. Sends nothing.
   func load(_ config: AdtoConfig) {
     store.load(owner: SdkSettingsStore.owner(of: config))
@@ -30,7 +33,7 @@ final class ServerSettings {
 
   /// Fetches them if they are old and collection is on. Nobody waits.
   func refresh() {
-    guard core.isEnabled, !store.isFresh(nowMs: core.seams.clock.wallMs()) else { return }
+    guard core.isEnabled, !isFresh else { return }
     _ = fetch()
   }
 
@@ -105,7 +108,7 @@ final class ServerSettings {
     let settings = core.canSend(generation) ? settings : nil
     if let settings { store.save(settings, nowMs: core.seams.clock.wallMs()) }
     for answer in waiting.removeValue(forKey: generation) ?? [] { answer.give(settings) }
-    if settings != nil { core.registrar?.appleAdReports.decide() }
+    if let settings { core.registrar?.appleAdReports.decide(settings) }
   }
 
   private static func request(_ line: AdtoLine, generation: Int) async -> SdkSettings? {

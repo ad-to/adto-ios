@@ -57,13 +57,16 @@ struct SystemDevice: DeviceAccess {
     Bundle.main.object(forInfoDictionaryKey: key) as? Bool
   }
 
+  func savedSwitch(_ key: String) -> Bool? {
+    UserDefaults.standard.object(forKey: key) as? Bool
+  }
+
   func hasClass(_ name: String) -> Bool {
     NSClassFromString(name) != nil
   }
 
   func startAdReports(if isAllowed: @escaping @Sendable () -> Bool) async -> AdReportsAnswer {
-    // Before it there is only a method that iOS no longer supports.
-    guard #available(iOS 15.4, *) else { return .failed("it needs iOS 15.4") }
+    guard #available(iOS 15.4, *) else { return .tooOld }
     let answer = Answer<AdReportsAnswer>()
     // Apple does not say whether the call blocks.
     DispatchQueue.global(qos: .userInitiated).async {
