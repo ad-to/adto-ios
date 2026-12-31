@@ -8,7 +8,7 @@ struct InstallReads: Sendable {
   var osVersion: String?
   var language: String?
   var signals = InstallSignals()
-  /// Only with a provider of the app.
+  /// Only with a provider of the app. No id when it is limited.
   var advertisingID: AdtoAdvertisingId?
 
   // Only with the device tier.
@@ -59,7 +59,7 @@ extension InstallReads {
     async let connection = read(hasDeviceTier) { await device.connectionType() }
     async let display = read(hasDeviceTier) { await device.displaySettings() }
     // Its error can name anything, so it is not logged.
-    async let advertisingID = read(adIDProvider != nil) { try? await adIDProvider?() }
+    async let advertisingID = read(adIDProvider != nil) { (try? await adIDProvider?())?.sendable }
     // They have their own time limit.
     async let found = line.read(generation: generation) { await signals() }
     return await InstallReads(
@@ -129,7 +129,7 @@ enum InstallBody {
       "first_install_ts": Json(
         reads.dates?.firstInstallMs ?? reads.dates?.documentsCreatedMs ?? reads.app?.installedMs),
       "asa_token": Json(reads.signals.appleAdsToken),
-      "ad_id": reads.advertisingID?.limited == false ? Json(reads.advertisingID?.id) : nil,
+      "ad_id": Json(reads.advertisingID?.id),
       "ad_tracking_limited": Json(reads.advertisingID?.limited),
     ]
   }

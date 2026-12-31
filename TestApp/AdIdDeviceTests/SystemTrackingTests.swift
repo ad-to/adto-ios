@@ -8,8 +8,13 @@ import XCTest
 /// The product as an app uses it, with the real iOS. Nobody can answer a question here, so the
 /// app has no text for it.
 final class SystemTrackingTests: XCTestCase {
+  /// `denied` on a simulator that has "Allow Apps to Request to Track" off.
+  private static func checkThatThereIsNoPermission() {
+    XCTAssertTrue([.notDetermined, .denied, .restricted].contains(AdtoAdId.trackingStatus()))
+  }
+
   func testWithoutThePermissionThereIsNoID() async throws {
-    XCTAssertEqual(AdtoAdId.trackingStatus(), .notDetermined)
+    Self.checkThatThereIsNoPermission()
     let answer = try await AdIdApp.config.advertisingIdProvider?()
     let id = try XCTUnwrap(answer)
     XCTAssertNil(id.id)
@@ -19,15 +24,17 @@ final class SystemTrackingTests: XCTestCase {
   /// iOS ends an app that asks without the text, so this test would not come back.
   func testAnAppWithoutTheTextIsNotEnded() async {
     XCTAssertFalse(SystemTrackingPhone().hasUsageText)
+    let before = AdtoAdId.trackingStatus()
     let status = await AdtoAdId.requestTracking()
-    XCTAssertEqual(status, .notDetermined)
+    XCTAssertEqual(status, before)
   }
 
+  /// The app is found by the name of a method. The wait itself is tested in `ActivationTests`.
   @MainActor
-  func testTheWaitEndsWhenTheAppBecomesActive() async {
-    let phone = SystemTrackingPhone()
-    await phone.untilActive()
-    XCTAssertEqual(UIApplication.shared.applicationState, .active)
+  func testTheAppIsFoundAndItsStateIsRead() async {
+    let isActive = await becomesTrue { UIApplication.shared.applicationState == .active }
+    XCTAssertTrue(isActive)
+    XCTAssertTrue(SystemTrackingPhone.isActive)
   }
 
   func testThePrivacyManifestIsInTheApp() throws {

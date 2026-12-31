@@ -14,9 +14,11 @@ All notable changes to adto-ios are listed here. The format is based on
   `AdtoConfig.advertisingIdProvider`. The README says [how to use it](README.md#advertising-id-idfa).
   - An app that does not add the product changes nothing: `AdtoSDK` reads no advertising id, links neither
     AdSupport nor AppTrackingTransparency, and sends what it sent before.
-  - The id goes only with the registration of the install, and only when the user allowed tracking. So ask
-    before `initialize`, or start with `enabled: false`.
+  - The id goes only with the registration of the install, and only when the user allowed tracking. So start
+    with `enabled: false`, ask, and then call `setEnabled(true)`.
   - A `collect` list is exact here too: with one, add the new `.adId`.
+  - **This can break your build:** a `switch` over `AdtoCollection` that names every case and has no `default`
+    needs the new `.adId`.
   - **App Store privacy answers:** with the product, Device ID is linked to the user and used for tracking.
     The product has its own privacy manifest that says so.
 

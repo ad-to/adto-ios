@@ -7,8 +7,11 @@
 	     it with the install, so it is linked. An app that uses this product
 	     declares "Device ID", linked and used for tracking, in its App Store
 	     privacy answers.
-	     This product contacts no domain itself, so NSPrivacyTrackingDomains is
-	     empty. -->
+	     NSPrivacyTrackingDomains is empty although NSPrivacyTracking is true:
+	     AdtoSDK sends the id to the host of the AdTo API, together with
+	     everything else. iOS blocks every request to a host that is named here
+	     while the user has not allowed tracking, so naming it would also stop
+	     links, events and the install of a user who said no. -->
 	<key>NSPrivacyTracking</key>
 	<true/>
 	<key>NSPrivacyTrackingDomains</key>

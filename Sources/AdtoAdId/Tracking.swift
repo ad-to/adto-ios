@@ -17,16 +17,17 @@ protocol TrackingPhone: Sendable {
 
 /// When the id is given, and when the user is asked.
 struct Tracking: Sendable {
-  private static let zeros = "00000000-0000-0000-0000-000000000000"
-
   let phone: any TrackingPhone
+  private let question = Question()
+
+  init(phone: any TrackingPhone) {
+    self.phone = phone
+  }
 
   func advertisingID() -> AdtoAdvertisingId {
     guard phone.status == .authorized else { return AdtoAdvertisingId(limited: true) }
-    let id = phone.advertisingID
-    // Also with the permission, for example on the simulator.
-    guard !id.isEmpty, id != Self.zeros else { return AdtoAdvertisingId(limited: true) }
-    return AdtoAdvertisingId(id: id)
+    // It can be zeros with the permission too, for example on the simulator.
+    return AdtoAdvertisingId(id: phone.advertisingID).sendable
   }
 
   func request() async -> AdtoTrackingStatus {
@@ -36,9 +37,27 @@ struct Tracking: Sendable {
       return .notDetermined
     }
     await phone.untilActive()
-    // Another call may have asked during the wait.
-    if !Task.isCancelled, phone.status == .notDetermined { await phone.ask() }
+    if !Task.isCancelled { await question.ask(phone) }
     // Not what iOS answers to the question: that can be a no when it was not shown at all.
     return phone.status
+  }
+}
+
+/// One question at a time, for an app that asks from two windows at once. The second call waits for
+/// the answer to the first.
+private actor Question {
+  /// Belongs to no caller, so one that is cancelled takes nothing from the others.
+  private var running: Task<Void, Never>?
+
+  func ask(_ phone: any TrackingPhone) async {
+    if let running { return await running.value }
+    // The user may have answered another call meanwhile.
+    guard phone.status == .notDetermined else { return }
+    let task = Task {
+      await phone.ask()
+      running = nil
+    }
+    running = task
+    await task.value
   }
 }

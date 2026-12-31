@@ -21,7 +21,7 @@ Never report a security problem in public. Write to hello@adto.app with `SECURIT
 | `Sources/AdtoSDK/Links/` | Which addresses are AdTo links, and which came twice. `LinkPipeline` takes a link from its arrival to the app and knows which one started it, `LinkDelivery` keeps the order and holds the newest link for the first listener. `ServerLinkReports` tells the server about a link and asks where it leads, behind the protocol `LinkReports`. `LinkApi` has the app's own calls about links |
 | `Sources/AdtoSDK/Device/` | The device layer. `DeviceAccess` is the protocol, `SystemDevice` the real phone, `DeviceValues` what several reports share |
 | `Sources/AdtoSDK/State/` | The SDK's files on the phone. `SdkStateStore` has the choice, the customer, the install id and the last link |
-| `Sources/AdtoAdId/` | The second product, for apps that want the advertising id. `Tracking` decides when the id is given and when the user is asked, `SystemTrackingPhone` is the real iOS. It has its own privacy manifest |
+| `Sources/AdtoAdId/` | The second product, for apps that want the advertising id. `Tracking` decides when the id is given and when the user is asked, `Activation` waits for the app, `SystemTrackingPhone` is the real iOS. It has its own privacy manifest |
 | `Sources/AdtoShared/Copied/` | **Copied from flutter_adto. Do not edit here.** Swift 5 language mode |
 | `Sources/AdtoShared/SharedReads.swift` | Passes calls on to the copied files, whose types are internal |
 | `Tests/AdtoSDKTests/` | Tests that need no iPhone. They run on macOS and on the simulator |
@@ -146,9 +146,11 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
 - **No advertising id in `AdtoSDK`.** It never links AdSupport or AppTrackingTransparency, and its privacy
   manifest says that nothing is used for tracking. Only the product `AdtoAdId` does both, for the apps that add
   it. `AdtoSDK` knows the id only as the answer of `AdtoConfig.advertisingIdProvider`. It asks for it once per
-  try to register the install, with the time limit of the other reads, and an error is no id.
+  try to register the install, with the time limit of the other reads, and an error is no id. A blank id or one
+  of zeros is never sent, whoever provides it.
 - **The question about tracking is asked only when iOS can show it.** Without `NSUserTrackingUsageDescription`
-  iOS ends the app, so `requestTracking` looks for that text first. Then it waits until the app is active.
+  iOS ends the app, so `requestTracking` looks for that text first. Then it waits until the app is active. Two calls at
+  once ask once, and one that is cancelled takes nothing from the other.
 - What the SDK reads must be in the privacy manifest.
 - The version is in `Sources/AdtoSDK/SDKVersion.swift` only. `CHANGELOG.md` has an entry for it.
   [RELEASING.md](RELEASING.md) says how a version is published.

@@ -1,4 +1,4 @@
-AdtoAdId AdtoAdId.provider: static let provider: AdvertisingIdProvider
+AdtoAdId AdtoAdId.provider: static let provider: AdtoAdvertisingIdProvider
 AdtoAdId AdtoAdId.requestTracking(): @discardableResult static func requestTracking() async -> AdtoTrackingStatus
 AdtoAdId AdtoAdId.trackingStatus(): static func trackingStatus() -> AdtoTrackingStatus
 AdtoAdId AdtoAdId: enum AdtoAdId
@@ -68,6 +68,7 @@ AdtoSDK AdtoAdvertisingId: conforms to Swift.Equatable
 AdtoSDK AdtoAdvertisingId: conforms to Swift.Sendable
 AdtoSDK AdtoAdvertisingId: conforms to Swift.SendableMetatype
 AdtoSDK AdtoAdvertisingId: struct AdtoAdvertisingId
+AdtoSDK AdtoAdvertisingIdProvider: typealias AdtoAdvertisingIdProvider = @Sendable () async throws -> AdtoAdvertisingId?
 AdtoSDK AdtoAppOpen.clickId: let clickId: String?
 AdtoSDK AdtoAppOpen.openedAt: let openedAt: Date
 AdtoSDK AdtoAppOpen.slug: let slug: String
@@ -114,7 +115,7 @@ AdtoSDK AdtoCollection: conforms to Swift.Hashable
 AdtoSDK AdtoCollection: conforms to Swift.Sendable
 AdtoSDK AdtoCollection: conforms to Swift.SendableMetatype
 AdtoSDK AdtoCollection: enum AdtoCollection
-AdtoSDK AdtoConfig.advertisingIdProvider: var advertisingIdProvider: AdvertisingIdProvider?
+AdtoSDK AdtoConfig.advertisingIdProvider: var advertisingIdProvider: AdtoAdvertisingIdProvider?
 AdtoSDK AdtoConfig.apiKey: var apiKey: String
 AdtoSDK AdtoConfig.baseUrl: var baseUrl: String?
 AdtoSDK AdtoConfig.collect: var collect: Set<AdtoCollection>?
@@ -384,4 +385,3 @@ AdtoSDK AdtoValue: conforms to Swift.ExpressibleByUnicodeScalarLiteral
 AdtoSDK AdtoValue: conforms to Swift.Sendable
 AdtoSDK AdtoValue: conforms to Swift.SendableMetatype
 AdtoSDK AdtoValue: enum AdtoValue
-AdtoSDK AdvertisingIdProvider: typealias AdvertisingIdProvider = @Sendable () async throws -> AdtoAdvertisingId?

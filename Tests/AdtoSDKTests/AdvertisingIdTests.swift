@@ -85,6 +85,17 @@ final class AdvertisingIdTests: XCTestCase {
     }
   }
 
+  /// An app's own provider can pass on what iOS gives without the permission.
+  func testAnIDThatIsNoneCountsAsLimited() async throws {
+    for none in ["00000000-0000-0000-0000-000000000000", "", "  ", " 00000000-0000-0000-0000-000000000000\n"] {
+      check(try body(await open(Provider(AdtoAdvertisingId(id: none)).config)), id: nil, limited: true)
+    }
+  }
+
+  func testSpaceAroundTheIDIsNotSent() async throws {
+    check(try body(await open(Provider(AdtoAdvertisingId(id: " IDFA-1\n")).config)), id: "IDFA-1", limited: false)
+  }
+
   func testAProviderThatKnowsNothingSendsNothing() async throws {
     check(try body(await open(Provider(nil).config)), id: nil, limited: nil)
   }

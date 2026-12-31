@@ -89,6 +89,60 @@ final class TrackingTests: XCTestCase {
     XCTAssertEqual(status, .authorized)
   }
 
+  // MARK: - Two calls at once
+
+  /// Two calls, with the question of the first one on the screen.
+  private func twoCalls(
+    _ phone: FakePhone
+  ) async -> (asker: Task<AdtoTrackingStatus, Never>, other: Task<AdtoTrackingStatus, Never>) {
+    let tracking = Tracking(phone: phone)
+    phone.holdTheQuestion()
+    let asker = Task { await tracking.request() }
+    let isAsked = await becomesTrue { phone.entries.contains("ask") }
+    XCTAssertTrue(isAsked)
+    let other = Task { await tracking.request() }
+    let isThere = await becomesTrue { phone.entries.filter { $0 == "active" }.count == 2 }
+    XCTAssertTrue(isThere)
+    // Turns for a second question, if there is one.
+    for _ in 0..<1_000 { await Task.yield() }
+    return (asker, other)
+  }
+
+  /// Such as from two windows on an iPad.
+  func testTwoCallsAtOnceAskOnceAndGetTheSameAnswer() async {
+    let phone = FakePhone(.notDetermined, answer: .denied)
+    let (asker, other) = await twoCalls(phone)
+    phone.releaseTheQuestion()
+    let answers = await [asker.value, other.value]
+    XCTAssertEqual(answers, [.denied, .denied])
+    XCTAssertEqual(phone.entries.filter { $0 == "ask" }.count, 1)
+  }
+
+  func testCancellingOneCallLeavesTheAnswerToTheOther() async {
+    for cancelsTheAsker in [true, false] {
+      let phone = FakePhone(.notDetermined, answer: .authorized)
+      let (asker, other) = await twoCalls(phone)
+      (cancelsTheAsker ? asker : other).cancel()
+      phone.releaseTheQuestion()
+      let answers = await [asker.value, other.value]
+      XCTAssertEqual(answers, [.authorized, .authorized])
+      XCTAssertEqual(phone.entries.filter { $0 == "ask" }.count, 1)
+      XCTAssertFalse(phone.wasQuestionCancelled)
+    }
+  }
+
+  /// The first call ends in its wait for the app. The second one still asks.
+  func testACallThatEndsBeforeTheQuestionDoesNotStopTheNext() async {
+    let phone = FakePhone(.notDetermined, answer: .authorized)
+    let tracking = Tracking(phone: phone)
+    phone.whenActive { withUnsafeCurrentTask { $0?.cancel() } }
+    let first = await Task { await tracking.request() }.value
+    XCTAssertEqual(first, .notDetermined)
+    phone.whenActive {}
+    let second = await tracking.request()
+    XCTAssertEqual(second, .authorized)
+  }
+
   // MARK: - Files
 
   func testThePrivacyManifestDeclaresTheIDForTracking() throws {
@@ -105,6 +159,14 @@ final class TrackingTests: XCTestCase {
   }
 }
 
+/// Lets other tasks run until the condition is true. False when that does not happen within ten
+/// seconds, so a broken rule fails a test and does not hang it.
+func becomesTrue(isolation: isolated (any Actor)? = #isolation, _ condition: () -> Bool) async -> Bool {
+  let end = Date().addingTimeInterval(10)
+  while !condition(), Date() < end { await Task.yield() }
+  return condition()
+}
+
 /// A phone whose user answers as the test says.
 private final class FakePhone: TrackingPhone, @unchecked Sendable {
   private struct State {
@@ -112,6 +174,9 @@ private final class FakePhone: TrackingPhone, @unchecked Sendable {
     var answer: AdtoTrackingStatus
     var entries: [String] = []
     var whenActive: @Sendable () -> Void = {}
+    var isHeld = false
+    var held: [CheckedContinuation<Void, Never>] = []
+    var wasCancelled = false
   }
 
   private let lock = NSLock()
@@ -138,6 +203,19 @@ private final class FakePhone: TrackingPhone, @unchecked Sendable {
   func answer(with status: AdtoTrackingStatus) { change { $0.answer = status } }
   func whenActive(_ action: @escaping @Sendable () -> Void) { change { $0.whenActive = action } }
 
+  /// The question stays on the screen until `releaseTheQuestion`.
+  func holdTheQuestion() { change { $0.isHeld = true } }
+  func releaseTheQuestion() {
+    let held = change { state in
+      state.isHeld = false
+      defer { state.held = [] }
+      return state.held
+    }
+    for question in held { question.resume() }
+  }
+  /// Whether the task that waits for the user's answer was cancelled.
+  var wasQuestionCancelled: Bool { change { $0.wasCancelled } }
+
   var status: AdtoTrackingStatus { change { $0.status } }
 
   var advertisingID: String {
@@ -154,8 +232,16 @@ private final class FakePhone: TrackingPhone, @unchecked Sendable {
   }
 
   func ask() async {
+    change { $0.entries.append("ask") }
+    await withCheckedContinuation { question in
+      let isHeld = change { state in
+        if state.isHeld { state.held.append(question) }
+        return state.isHeld
+      }
+      if !isHeld { question.resume() }
+    }
     change {
-      $0.entries.append("ask")
+      if Task.isCancelled { $0.wasCancelled = true }
       $0.status = $0.answer
     }
   }
