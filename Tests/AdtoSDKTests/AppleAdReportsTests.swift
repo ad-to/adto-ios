@@ -788,6 +788,36 @@ final class AppleAdReportsTests: XCTestCase {
     }
   }
 
+  /// Google's SDK reads its switch from the Info.plist alone.
+  func testATrueInTheUserDefaultsSaysNothingAboutGoogle() async {
+    let key = "GOOGLE_ANALYTICS_REGISTRATION_WITH_AD_NETWORK_ENABLED"
+    let h = harness {
+      $0.classes = ["FIRAnalytics"]
+      $0.infoSwitches[key] = false
+      $0.savedSwitches[key] = true
+    }
+    await h.open(Harness.config)
+    check(h, calls: 1, ["registered"])
+  }
+
+  /// Those that are sure to register come first in the list.
+  func testOfTwoOtherSDKsTheFirstInTheListIsNamed() async {
+    let h = harness { $0.classes = ["FPAnalytics", "ADJConfig"] }
+    await h.open(Harness.config)
+    check(h, calls: 0, ["left_to_adjust"])
+  }
+
+  func testAnotherSDKAddedByAnUpdateStopsALaterCall() async {
+    let h = withoutSettings(.error(503, "x"))
+    await h.open(Harness.config)
+    await h.relaunch()
+    h.server.reply(to: Self.settings, Self.answer())
+    h.device.values.classes = ["ADJConfig"]
+    await h.open(Harness.config)
+    XCTAssertEqual(calls(h), 0)
+    XCTAssertEqual(h.savedInstall?["apple_ad_reports"], .string("left_to_adjust"))
+  }
+
   func testOneThatIsTurnedOffDoesNotHideAnother() async {
     let h = harness {
       $0.classes = ["FBSDKAppEvents", "FIRAnalytics", "TikTokBusiness"]

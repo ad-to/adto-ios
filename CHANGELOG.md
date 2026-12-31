@@ -26,8 +26,10 @@ All notable changes to adto-ios are listed here. The format is based on
   `NSAdvertisingAttributionReportEndpoint` or `AttributionCopyEndpoint`, the SDK now sets it to 0 on the first
   launch of a new install, one time. The README says [how to use it](README.md#apples-ad-reports).
   - Without one of these keys no value is set. The SDK now links StoreKit, which is part of iOS, in every app.
-  - A build more than an hour newer than the install is an update, and sets nothing. An update within that hour, or
-    one that was built before the user installed the app, can count as a new install.
+  - A user who gets the SDK with a build more than an hour newer than the install sets nothing. An update within that
+    hour, or one that was built before the user installed the app, can count as a new install. If that version also
+    drops an SDK that set conversion values, the 0 can replace its value: keep `.appleAdReports` out of your `collect`
+    list in that one version.
   - It happens at most 60 days after the install.
   - It stays silent next to another SDK that sets conversion values, such as Adjust's or Meta's. **Naming
     `.appleAdReports` in a `collect` list goes before that, and can replace the value of the other SDK.** Do it only

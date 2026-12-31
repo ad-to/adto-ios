@@ -421,7 +421,9 @@ The SDK leaves it alone when:
 - **The app was on the phone before it had this SDK.** The SDK compares the date of the build with the date of the
   install. A build that is more than an hour newer is an update, so users who get the SDK that way do not count. Nor do
   users who first say yes to collection after such an update. One case looks like a new install: an update within that
-  hour, or one that you built before the user installed the app.
+  hour, or one that you built before the user installed the app. If the version before had an SDK that set conversion
+  values and this version no longer has it, the 0 can replace that SDK's value for these users. Keep `.appleAdReports`
+  out of your `collect` list in that one version.
 - **The install is 60 days old.** Apple takes no first value after that.
 - **Collection is off.** With `enabled: false` it waits for the user's yes.
 - **You turned it off,** with a `collect` list without `.appleAdReports` or in your AdTo account. The SDK asks for

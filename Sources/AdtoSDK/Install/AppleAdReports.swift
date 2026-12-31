@@ -192,9 +192,10 @@ struct OtherAdSDK: Sendable {
   /// Any of these classes says that the SDK is in the app. One of Swift has the name of its module
   /// in front.
   var classes: [String]
-  /// The key in the app's Info.plist that turns this off in the other SDK, with false. Meta's SDK
-  /// looks for the same key in the UserDefaults first, so a true there goes before it.
+  /// The key in the app's Info.plist that turns this off in the other SDK, with false.
   var offSwitch: String?
+  /// Meta's SDK alone looks for its key in the UserDefaults first, so a true there goes before it.
+  var isSavedToo = false
 
   /// The first one that is there is named, so those that are sure to register come first. The
   /// names are from the source or the binary of each SDK, as published in December 2026.
@@ -213,7 +214,9 @@ struct OtherAdSDK: Sendable {
     OtherAdSDK(
       outcome: .leftToFirebase, classes: ["FIRAnalytics", "APMAnalytics"],
       offSwitch: "GOOGLE_ANALYTICS_REGISTRATION_WITH_AD_NETWORK_ENABLED"),
-    OtherAdSDK(outcome: .leftToMeta, classes: ["FBSDKAppEvents"], offSwitch: "FacebookSKAdNetworkReportEnabled"),
+    OtherAdSDK(
+      outcome: .leftToMeta, classes: ["FBSDKAppEvents"], offSwitch: "FacebookSKAdNetworkReportEnabled",
+      isSavedToo: true),
     OtherAdSDK(outcome: .leftToTikTok, classes: ["TikTokBusiness"]),
     OtherAdSDK(
       outcome: .leftToOther,
@@ -240,6 +243,6 @@ struct OtherAdSDK: Sendable {
 
   private func isTurnedOff(_ device: any DeviceAccess) -> Bool {
     guard let offSwitch else { return false }
-    return device.infoSwitch(offSwitch) == false && device.savedSwitch(offSwitch) != true
+    return device.infoSwitch(offSwitch) == false && !(isSavedToo && device.savedSwitch(offSwitch) == true)
   }
 }
