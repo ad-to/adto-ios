@@ -413,26 +413,38 @@ AdAttributionKit. The next version can start them. To have the copies sent to Ad
 
 Apple sends nothing until your app has set its conversion value once. So on the first launch of a new install the SDK
 sets it to 0, one time, without a coarse value and without a lock. This needs iOS 15.4 and asks the user nothing.
+For that the SDK links StoreKit, which is part of iOS, in every app.
 
 The SDK leaves it alone when:
 
 - **`Info.plist` has neither key.**
-- **The app was on the phone before it had this SDK.** So users who get the SDK with an update never count. Nor do users
-  who first say yes to collection after an update of your app.
+- **The app was on the phone before it had this SDK.** The SDK compares the date of the build with the date of the
+  install. A build that is more than an hour newer is an update, so users who get the SDK that way do not count. Nor do
+  users who first say yes to collection after such an update. One case looks like a new install: an update within that
+  hour, or one that you built before the user installed the app.
+- **The install is 60 days old.** Apple takes no first value after that.
 - **Collection is off.** With `enabled: false` it waits for the user's yes.
-- **You turned it off,** with a `collect` list without `.appleAdReports` or in your AdTo account. The SDK waits for
+- **You turned it off,** with a `collect` list without `.appleAdReports` or in your AdTo account. The SDK asks for
   that setting before it does anything. When it has no connection at the first launch, a later one does it.
-- **Another SDK in your app sets conversion values:** Adjust, AppsFlyer, Singular, Branch, Kochava, Tenjin, Firebase
-  Analytics, Meta or TikTok. That SDK starts the reports then. Meta and Firebase do not count when your `Info.plist` has
-  `FacebookSKAdNetworkReportEnabled` or `GOOGLE_ANALYTICS_REGISTRATION_WITH_AD_NETWORK_ENABLED` set to `NO`. With
-  `.appleAdReports` in your `collect` list the SDK sets the value next to any of them.
+- **Another SDK in your app sets conversion values:** Adjust, AppsFlyer, Singular, Branch, Kochava, Tenjin, Google
+  Analytics for Firebase, Meta, TikTok, Airbridge, AppMetrica, Affise, justtrack, SolarEngine, AdTrace, Snap App Ads
+  Kit, Linkrunner, Freshpaint, or a SKAdNetwork package for React Native or Expo. That SDK can start the reports then.
+
+**When another SDK is in your app but its SKAdNetwork part is off, nobody starts the reports.** Turn on `debugLogging`
+and look for `left_to_…` in the log of a new install, such as `Apple's reports about ads: left_to_adjust`. For Meta and
+Google the SDK sees it when your `Info.plist` has `FacebookSKAdNetworkReportEnabled` or
+`GOOGLE_ANALYTICS_REGISTRATION_WITH_AD_NETWORK_ENABLED` set to `NO`. For the others, or when you turned it off in code,
+add `.appleAdReports` to your `collect` list. Then the SDK sets the value next to any of them.
 
 > [!WARNING]
+> - **Add `.appleAdReports` next to another SDK only when the SKAdNetwork part of that SDK is off.** Otherwise the 0 can
+>   replace a value that the other SDK has set, and its reports are wrong.
 > - **This can't be taken back.** `setEnabled(false)` stops it only before it happened.
 > - **If your own code sets conversion values,** the SDK can't see that, and its 0 could replace your value. Then use a
 >   `collect` list without `.appleAdReports`.
 
-The registration of the install tells AdTo how it went, such as `registered`, `no_endpoint` or `left_to_meta`.
+The registration of the install tells AdTo how it went, such as `registered`, `no_endpoint` or `left_to_meta`, and the
+code of the error when iOS answers with one.
 
 ### Advertising ID (IDFA)
 

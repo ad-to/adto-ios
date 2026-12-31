@@ -25,14 +25,22 @@ All notable changes to adto-ios are listed here. The format is based on
   AdAttributionKit) only after the app has set its conversion value once. When your `Info.plist` has
   `NSAdvertisingAttributionReportEndpoint` or `AttributionCopyEndpoint`, the SDK now sets it to 0 on the first
   launch of a new install, one time. The README says [how to use it](README.md#apples-ad-reports).
-  - Without one of these keys nothing changes. An update of your app never does it either.
-  - It stays silent next to another SDK that sets conversion values, such as Adjust's or Meta's.
+  - Without one of these keys no value is set. The SDK now links StoreKit, which is part of iOS, in every app.
+  - A build more than an hour newer than the install is an update, and sets nothing. An update within that hour, or
+    one that was built before the user installed the app, can count as a new install.
+  - It happens at most 60 days after the install.
+  - It stays silent next to another SDK that sets conversion values, such as Adjust's or Meta's. **Naming
+    `.appleAdReports` in a `collect` list goes before that, and can replace the value of the other SDK.** Do it only
+    when the SKAdNetwork part of that SDK is off.
   - It waits for a yes when collection starts off. It can't be taken back later.
   - To turn it off, use a `collect` list without the new `.appleAdReports`. A list that you already have is exact,
     so it stays off there until you add it.
   - **If your own code sets conversion values, turn it off.** The SDK can't see that, and its 0 could replace
     your value.
-  - The registration of the install says how it went, in the new field `apple_ad_reports`.
+  - The registration of the install says how it went, in the new fields `apple_ad_reports` and
+    `apple_ad_reports_error`.
+  - `AdtoSDK` has a privacy manifest of its own now, next to the shared one. It says that the SDK reads one switch of
+    Meta's SDK in your app's UserDefaults.
 
 ## [1.0.0-beta.2] - 2026-12-31
 

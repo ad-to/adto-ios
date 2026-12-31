@@ -127,11 +127,13 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   sets `asa_owed`, and nothing else does. Without a `collect` list every read needs it, so a phone that had
   the app before sends nothing. The write that says `tracked` settles it.
 - **The first conversion value is set at most once for each install.** `apple_ad_reports` in the file of the install is
-  `open` only for a new one, by the rule of the Apple Ads token. It becomes `called` before iOS is called, and nothing calls
-  after that. A process that ends in between leaves an install without reports: a second call could lower a value that
-  something else has set. Only a call that a no surely stopped opens it again. The SDK never calls before it has the settings,
-  because nobody can take the call back. Every other word is final.
+  `open` only for one that is surely new, by a stricter rule than that of the Apple Ads token (`isSurelyNew`). It becomes
+  `called` before iOS is called, and nothing calls after that. A process that ends in between leaves an install without
+  reports: a second call could lower a value that something else has set. Only a call that a no surely stopped opens it again.
+  The SDK never calls before it has fresh settings, because nobody can take the call back: saved ones can be older than a
+  change in the dashboard. Every other word is final.
 - **The list of other SDKs (`OtherAdSDK`) has names from their source or binary.** Look there before you add or change one.
+  In doubt an SDK belongs in the list: a missing one can lose a value, one too many only leaves an app without reports.
 - **`identify` saves the customer, then the event, then the values.** The saved values stop a repeat,
   so they come last: a process that ends in between must not lose the customer or the event. Their
   text is the same in all AdTo SDKs.
@@ -157,7 +159,8 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
 - **The question about tracking is asked only when iOS can show it.** Without `NSUserTrackingUsageDescription`
   iOS ends the app, so `requestTracking` looks for that text first. Then it waits until the app is active. Two calls at
   once ask once, and one that is cancelled takes nothing from the other.
-- What the SDK reads must be in the privacy manifest.
+- What the SDK reads must be in the privacy manifest. The one in `AdtoShared` is the same in all AdTo SDKs. What only
+  this SDK does is in the one of `AdtoSDK`.
 - The version is in `Sources/AdtoSDK/SDKVersion.swift` only. `CHANGELOG.md` has an entry for it.
   [RELEASING.md](RELEASING.md) says how a version is published.
 - A bug fix starts with a test that fails without it.
