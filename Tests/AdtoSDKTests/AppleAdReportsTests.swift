@@ -394,9 +394,13 @@ final class AppleAdReportsTests: XCTestCase {
     let h = harness { $0.installDates = nil }
     h.disk[.install] = SavedInstall.text(
       "tracked", agoMs: Self.day,
-      ["package_first_install_ts": .int(5), "install_id": .string("old"), "apple_ad_reports": .string("open")])
+      [
+        "package_first_install_ts": .int(Self.installed), "install_id": .string("old"),
+        "apple_ad_reports": .string("open"),
+      ])
     await h.open(Harness.config)
     XCTAssertEqual(calls(h), 0)
+    XCTAssertEqual(h.savedInstall?["apple_ad_reports"], .string("open"))
   }
 
   func testAWordOfALaterVersionSaysThatItIsDecided() async {
