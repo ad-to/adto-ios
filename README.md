@@ -378,7 +378,7 @@ iPhone taps still get a page that copies a link which nothing reads.
 AdTo shows which Apple Ads campaign brought an install. The SDK reads Apple's token for it at the first launch. This is
 on by default. The user sees no question, and the SDK never reads the advertising id.
 
-To turn it off, use the **Apple Ads** switch in **Dashboard → Apps → your app → Integrations**, or a `collect` list
+To turn it off, use the **Apple Ads** switch in **Dashboard → Integrations → Apple Ads**, or a `collect` list
 without `.appleSearchAdsToken`:
 
 ```swift
