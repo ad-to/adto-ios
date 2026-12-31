@@ -4,6 +4,22 @@ All notable changes to adto-ios are listed here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **The advertising id (IDFA), for apps that want it.** It is a second product of this package, `AdtoAdId`,
+  which you add to your target beside `AdtoSDK`. `AdtoAdId.requestTracking()` shows Apple's question,
+  `AdtoAdId.trackingStatus()` gives the answer without asking, and `AdtoAdId.provider` reads the id for the new
+  `AdtoConfig.advertisingIdProvider`. The README says [how to use it](README.md#advertising-id-idfa).
+  - An app that does not add the product changes nothing: `AdtoSDK` reads no advertising id, links neither
+    AdSupport nor AppTrackingTransparency, and sends what it sent before.
+  - The id goes only with the registration of the install, and only when the user allowed tracking. So ask
+    before `initialize`, or start with `enabled: false`.
+  - A `collect` list is exact here too: with one, add the new `.adId`.
+  - **App Store privacy answers:** with the product, Device ID is linked to the user and used for tracking.
+    The product has its own privacy manifest that says so.
+
 ## [1.0.0-beta.2] - 2026-12-31
 
 **Read this before you update: the Apple Ads token is now on by default.** While it is on, your App Store

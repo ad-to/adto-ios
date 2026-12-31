@@ -1,3 +1,17 @@
+AdtoAdId AdtoAdId.provider: static let provider: AdvertisingIdProvider
+AdtoAdId AdtoAdId.requestTracking(): @discardableResult static func requestTracking() async -> AdtoTrackingStatus
+AdtoAdId AdtoAdId.trackingStatus(): static func trackingStatus() -> AdtoTrackingStatus
+AdtoAdId AdtoAdId: enum AdtoAdId
+AdtoAdId AdtoTrackingStatus.authorized: case authorized
+AdtoAdId AdtoTrackingStatus.denied: case denied
+AdtoAdId AdtoTrackingStatus.notDetermined: case notDetermined
+AdtoAdId AdtoTrackingStatus.notSupported: case notSupported
+AdtoAdId AdtoTrackingStatus.restricted: case restricted
+AdtoAdId AdtoTrackingStatus: conforms to Swift.Equatable
+AdtoAdId AdtoTrackingStatus: conforms to Swift.Hashable
+AdtoAdId AdtoTrackingStatus: conforms to Swift.Sendable
+AdtoAdId AdtoTrackingStatus: conforms to Swift.SendableMetatype
+AdtoAdId AdtoTrackingStatus: enum AdtoTrackingStatus
 AdtoSDK Adto.createLink(_:): func createLink(_ request: AdtoLinkRequest) async throws -> AdtoLink
 AdtoSDK Adto.createReferralLink(customerId:campaign:): func createReferralLink(customerId: String, campaign: String? = nil) async throws -> AdtoLink
 AdtoSDK Adto.currentInstall: var currentInstall: AdtoInstall? { get async }
@@ -47,6 +61,13 @@ AdtoSDK AdtoAdNetworkTouch: conforms to Swift.Equatable
 AdtoSDK AdtoAdNetworkTouch: conforms to Swift.Sendable
 AdtoSDK AdtoAdNetworkTouch: conforms to Swift.SendableMetatype
 AdtoSDK AdtoAdNetworkTouch: struct AdtoAdNetworkTouch
+AdtoSDK AdtoAdvertisingId.id: var id: String?
+AdtoSDK AdtoAdvertisingId.init(id:limited:): init(id: String? = nil, limited: Bool = false)
+AdtoSDK AdtoAdvertisingId.limited: var limited: Bool
+AdtoSDK AdtoAdvertisingId: conforms to Swift.Equatable
+AdtoSDK AdtoAdvertisingId: conforms to Swift.Sendable
+AdtoSDK AdtoAdvertisingId: conforms to Swift.SendableMetatype
+AdtoSDK AdtoAdvertisingId: struct AdtoAdvertisingId
 AdtoSDK AdtoAppOpen.clickId: let clickId: String?
 AdtoSDK AdtoAppOpen.openedAt: let openedAt: Date
 AdtoSDK AdtoAppOpen.slug: let slug: String
@@ -84,6 +105,7 @@ AdtoSDK AdtoClickParams: conforms to Swift.Equatable
 AdtoSDK AdtoClickParams: conforms to Swift.Sendable
 AdtoSDK AdtoClickParams: conforms to Swift.SendableMetatype
 AdtoSDK AdtoClickParams: struct AdtoClickParams
+AdtoSDK AdtoCollection.adId: case adId
 AdtoSDK AdtoCollection.appleSearchAdsToken: case appleSearchAdsToken
 AdtoSDK AdtoCollection.deviceTier: case deviceTier
 AdtoSDK AdtoCollection.pasteboard: case pasteboard
@@ -92,6 +114,7 @@ AdtoSDK AdtoCollection: conforms to Swift.Hashable
 AdtoSDK AdtoCollection: conforms to Swift.Sendable
 AdtoSDK AdtoCollection: conforms to Swift.SendableMetatype
 AdtoSDK AdtoCollection: enum AdtoCollection
+AdtoSDK AdtoConfig.advertisingIdProvider: var advertisingIdProvider: AdvertisingIdProvider?
 AdtoSDK AdtoConfig.apiKey: var apiKey: String
 AdtoSDK AdtoConfig.baseUrl: var baseUrl: String?
 AdtoSDK AdtoConfig.collect: var collect: Set<AdtoCollection>?
@@ -361,3 +384,4 @@ AdtoSDK AdtoValue: conforms to Swift.ExpressibleByUnicodeScalarLiteral
 AdtoSDK AdtoValue: conforms to Swift.Sendable
 AdtoSDK AdtoValue: conforms to Swift.SendableMetatype
 AdtoSDK AdtoValue: enum AdtoValue
+AdtoSDK AdvertisingIdProvider: typealias AdvertisingIdProvider = @Sendable () async throws -> AdtoAdvertisingId?

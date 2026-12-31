@@ -12,7 +12,7 @@ baseline=tool/public-api.txt
 temp="$(mktemp -d)"
 trap 'rm -rf "$temp"' EXIT
 
-for module in AdtoSDK AdtoShared; do
+for module in AdtoSDK AdtoShared AdtoAdId; do
   xcrun swift-symbolgraph-extract -module-name "$module" -I "$products" -output-dir "$temp" \
     -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" -target arm64-apple-ios15.0 \
     -minimum-access-level public -skip-synthesized-members
