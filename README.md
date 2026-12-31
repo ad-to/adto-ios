@@ -369,7 +369,7 @@ a later one still counts. To never read the pasteboard, leave it out of the `col
 config.collect = [.deviceTier]
 ```
 
-This also turns off Apple Ads. Adding `.appleSearchAdsToken` explicitly enables reads even on older installs and
+This also turns off Apple Ads and [Apple's ad reports](#apples-ad-reports). Adding `.appleSearchAdsToken` explicitly enables reads even on older installs and
 overrides the dashboard switch. On iOS 16.1 through 16.5 those reads can reset SKAdNetwork conversion values.
 
 Then also set **Pasteboard read at first launch** to **Off** in **Dashboard → Apps → your app → Advanced**. Otherwise
@@ -397,6 +397,42 @@ While Apple Ads is on, include **Advertising Data** in your App Store privacy an
 
 The answer is in `install.appleSearchAds`. While its `status` is `pending`, call `getAttributionData()` at a later
 launch.
+
+### Apple's ad reports
+
+Apple can send you copies of the reports that ad networks get about your installs, from SKAdNetwork and
+AdAttributionKit. The next version can start them. To have the copies sent to AdTo, add both keys to your app's
+`Info.plist`, at the top level:
+
+```xml
+<key>NSAdvertisingAttributionReportEndpoint</key>
+<string>https://adto.app</string>
+<key>AttributionCopyEndpoint</key>
+<string>https://adto.app</string>
+```
+
+Apple sends nothing until your app has set its conversion value once. So on the first launch of a new install the SDK
+sets it to 0, one time, without a coarse value and without a lock. This needs iOS 15.4 and asks the user nothing.
+
+The SDK leaves it alone when:
+
+- **`Info.plist` has neither key.**
+- **The app was on the phone before it had this SDK.** So users who get the SDK with an update never count. Nor do users
+  who first say yes to collection after an update of your app.
+- **Collection is off.** With `enabled: false` it waits for the user's yes.
+- **You turned it off,** with a `collect` list without `.appleAdReports` or in your AdTo account. The SDK waits for
+  that setting before it does anything. When it has no connection at the first launch, a later one does it.
+- **Another SDK in your app sets conversion values:** Adjust, AppsFlyer, Singular, Branch, Kochava, Tenjin, Firebase
+  Analytics, Meta or TikTok. That SDK starts the reports then. Meta and Firebase do not count when your `Info.plist` has
+  `FacebookSKAdNetworkReportEnabled` or `GOOGLE_ANALYTICS_REGISTRATION_WITH_AD_NETWORK_ENABLED` set to `NO`. With
+  `.appleAdReports` in your `collect` list the SDK sets the value next to any of them.
+
+> [!WARNING]
+> - **This can't be taken back.** `setEnabled(false)` stops it only before it happened.
+> - **If your own code sets conversion values,** the SDK can't see that, and its 0 could replace your value. Then use a
+>   `collect` list without `.appleAdReports`.
+
+The registration of the install tells AdTo how it went, such as `registered`, `no_endpoint` or `left_to_meta`.
 
 ### Advertising ID (IDFA)
 
@@ -618,8 +654,8 @@ print(link.deepLinkPath ?? "No route")
 Your app can choose:
 
 - **if** the SDK collects, with `enabled` and `setEnabled` (see [Consent](#consent)).
-- **what** it collects, with `collect`: `.deviceTier`, `.pasteboard`, `.appleSearchAdsToken` and, with the product
-  AdtoAdId, `.adId`.
+- **what** it collects, with `collect`: `.deviceTier`, `.pasteboard`, `.appleSearchAdsToken`, `.appleAdReports` (see
+  [Apple's ad reports](#apples-ad-reports)) and, with the product AdtoAdId, `.adId`.
 - **whether the device id stays** when the app is installed again. `config.persistDeviceId = false` gives a new one.
 
 The package has its own privacy manifest, and the product [AdtoAdId](#advertising-id-idfa) a second one. Read [Device data and privacy](https://docs.adto.app/sdk/device-data-and-privacy/) and

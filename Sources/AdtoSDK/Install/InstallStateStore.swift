@@ -43,6 +43,8 @@ struct InstallState: Equatable, Sendable {
   /// ends. Nothing else sets it, so the file of an older version, an update and an install
   /// that the server lost never have it.
   var isAppleAdsOwed = false
+  /// Whether Apple's reports about ads were begun for this install. Nil: it is not new.
+  var appleAdReports: AppleAdReports.State?
   /// The id that the server no longer knew. This registration replaces it.
   var recoveredFrom: String?
 }
@@ -67,6 +69,7 @@ extension InstallState {
       isReferrerClaimed: json["referrer_claimed"]?.bool ?? false, referrerStatus: json["referrer_status"]?.string,
       referrerLaunches: count("referrer_launches") ?? 0, isReferrerSent: json["referrer_sent"]?.bool ?? false,
       isAppleAdsClaimed: json["asa_claimed"]?.bool ?? false, isAppleAdsOwed: json["asa_owed"]?.bool ?? false,
+      appleAdReports: json["apple_ad_reports"]?.string.map { AppleAdReports.State(saved: $0) },
       recoveredFrom: json["recovered_from"]?.string)
   }
 
@@ -90,6 +93,7 @@ extension InstallState {
       "referrer_sent": .bool(isReferrerSent),
       "asa_claimed": .bool(isAppleAdsClaimed),
       "asa_owed": isAppleAdsOwed ? .bool(true) : nil,
+      "apple_ad_reports": Json(appleAdReports?.text),
       "recovered_from": Json(recoveredFrom),
       "plugin_version": .string(SDKVersion.current),
     ]
@@ -155,7 +159,7 @@ final class InstallStateStore {
       let isNew = (found != nil || !hasFile) && InstallClassifier.isNew(dates)
       var state = InstallState(
         status: .pending, attemptID: Self.newID(), attempt: 1, createdAtMs: nowMs, attemptedAtMs: nowMs,
-        documentsCreatedMs: dates?.documentsCreatedMs, isAppleAdsOwed: isNew)
+        documentsCreatedMs: dates?.documentsCreatedMs, isAppleAdsOwed: isNew, appleAdReports: isNew ? .open : nil)
       // The next launch must know of this try before it reads the token by default: on some
       // iOS versions only the first one may (`LateClaims.token`).
       if !save(state), state.isAppleAdsOwed {
@@ -220,14 +224,17 @@ final class InstallStateStore {
       InstallState(
         status: .failed, attemptID: Self.newID(), attempt: 0, createdAtMs: nowMs,
         documentsCreatedMs: old?.documentsCreatedMs, isReferrerClaimed: old?.isReferrerClaimed ?? false,
-        referrerStatus: old?.referrerStatus, recoveredFrom: lostID))
+        referrerStatus: old?.referrerStatus, appleAdReports: old?.appleAdReports, recoveredFrom: lostID))
   }
 
   /// Does nothing before the first try of this process.
-  func change(_ change: (inout InstallState) -> Void) {
-    guard var state = current else { return }
+  ///
+  /// - Returns: whether it was saved.
+  @discardableResult
+  func change(_ change: (inout InstallState) -> Void) -> Bool {
+    guard var state = current else { return false }
     change(&state)
-    save(state)
+    return save(state)
   }
 
   /// What can't be saved still counts in this process.

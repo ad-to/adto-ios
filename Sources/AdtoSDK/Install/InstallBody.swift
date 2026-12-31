@@ -37,14 +37,15 @@ extension InstallReads {
   ) async -> InstallReads {
     let seams = line.seams
     let device = seams.device
-    let (hasDeviceTier, adIDProvider, appInfo, id, signals) = await line.run { line in
+    let (hasDeviceTier, adIDProvider, appInfo, id, signals, adReports) = await line.run { line in
       let core = line.core
       return (
         core.config?.collectsDeviceTier ?? false,
         core.config.flatMap { $0.collectsAdId ? $0.advertisingIdProvider : nil },
         core.device.appInfo(generation: generation),
         core.device.deviceID(generation: generation),
-        core.slots.claims.signals(for: state, generation: generation)
+        core.slots.claims.signals(for: state, generation: generation),
+        core.registrar?.appleAdReports.runningCall()
       )
     }
     @Sendable func read<Value: Sendable>(_ isWanted: Bool = true, _ read: @escaping Job<Value?>) async -> Value? {
@@ -62,10 +63,16 @@ extension InstallReads {
     async let advertisingID = read(adIDProvider != nil) { (try? await adIDProvider?())?.sendable }
     // They have their own time limit.
     async let found = line.read(generation: generation) { await signals() }
-    return await InstallReads(
+    async let adReportsEnd: Void? = seams.within(AppleAdReports.limitMs) {
+      await line.read(generation: generation) { await adReports?() }
+    }
+    let reads = await InstallReads(
       dates: dates, app: app, osVersion: osVersion, language: device.language(), signals: found ?? InstallSignals(),
       advertisingID: advertisingID, deviceID: deviceID, hardware: hardware, screen: screen, connection: connection,
       display: display)
+    // The request looks itself how the call ended.
+    _ = await adReportsEnd
+    return reads
   }
 }
 
@@ -129,6 +136,7 @@ enum InstallBody {
       "first_install_ts": Json(
         reads.dates?.firstInstallMs ?? reads.dates?.documentsCreatedMs ?? reads.app?.installedMs),
       "asa_token": Json(reads.signals.appleAdsToken),
+      "apple_ad_reports": Json(core.registrar?.appleAdReports.outcome?.rawValue),
       "ad_id": Json(reads.advertisingID?.id),
       "ad_tracking_limited": Json(reads.advertisingID?.limited),
     ]

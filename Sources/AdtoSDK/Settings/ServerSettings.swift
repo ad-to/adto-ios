@@ -105,6 +105,7 @@ final class ServerSettings {
     let settings = core.canSend(generation) ? settings : nil
     if let settings { store.save(settings, nowMs: core.seams.clock.wallMs()) }
     for answer in waiting.removeValue(forKey: generation) ?? [] { answer.give(settings) }
+    if settings != nil { core.registrar?.appleAdReports.decide() }
   }
 
   private static func request(_ line: AdtoLine, generation: Int) async -> SdkSettings? {

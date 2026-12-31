@@ -87,6 +87,18 @@ public enum AdtoCollection: Sendable {
   /// this does nothing; with one it is on by default. In the App Store privacy answers it is
   /// a Device ID, linked to the user and used for tracking.
   case adId
+  /// The first conversion value of a new install, 0, without which Apple sends you no copies of
+  /// its reports about ads (SKAdNetwork, AdAttributionKit). By default as set in the dashboard,
+  /// else on. It reads nothing about the user and is one call to iOS, not a request to AdTo.
+  ///
+  /// It happens once, only when the app's Info.plist has
+  /// `NSAdvertisingAttributionReportEndpoint` or `AttributionCopyEndpoint`, only for a new
+  /// install, and only while collection is on. A later `setEnabled(false)` does not take it back.
+  ///
+  /// Next to another SDK that sets conversion values, such as Adjust's or Meta's, this one
+  /// leaves it to the other. A `collect` list with this value does it all the same. It does not
+  /// go before the dashboard: off there is off.
+  case appleAdReports
 }
 
 /// An advertising id, as `AdtoConfig.advertisingIdProvider` gives it.
@@ -160,6 +172,9 @@ extension AdtoConfig {
   var collectsAdId: Bool { advertisingIdProvider != nil && collect?.contains(.adId) ?? true }
   /// Nil leaves it to the dashboard, and then to the default, which is on.
   var appleAdsSetting: Bool? { collect?.contains(.appleSearchAdsToken) }
+  /// Nil when the app has no list. False is never. True goes before the other SDKs in the app, not
+  /// before the dashboard.
+  var appleAdReportsSetting: Bool? { collect?.contains(.appleAdReports) }
   /// Nil leaves it to the dashboard, and then to the default, which is on.
   var pasteboardSetting: Bool? { collect?.contains(.pasteboard) }
 }

@@ -194,6 +194,37 @@ final class SystemDeviceTests: XCTestCase {
     XCTAssertEqual(SystemDevice.textSize(.unspecified), 17)
   }
 
+  // MARK: - Apple's reports about ads
+
+  func testTheInfoPlistIsReadByType() {
+    XCTAssertEqual(device.infoText("CFBundleIdentifier"), Bundle.main.bundleIdentifier)
+    XCTAssertNil(device.infoText("CFBundleURLTypes"), "a list")
+    XCTAssertNil(device.infoText("NSAdvertisingAttributionReportEndpoint"), "this app asks for no copies")
+    XCTAssertEqual(device.infoSwitch("LSRequiresIPhoneOS"), true)
+    XCTAssertNil(device.infoSwitch("CFBundleIdentifier"), "a text")
+    XCTAssertNil(device.infoSwitch("FacebookSKAdNetworkReportEnabled"))
+  }
+
+  func testClassesAreFoundByName() {
+    XCTAssertTrue(device.hasClass("SKAdNetwork"))
+    XCTAssertFalse(device.hasClass("ADJSKAdNetwork"))
+    XCTAssertNil(OtherAdSDK.inApp(device))
+  }
+
+  /// What the simulator says to it is Apple's business, but it has to answer.
+  func testTheCallToAppleEndsAndIsNotMadeWithoutPermission() async {
+    let refused = await device.startAdReports { false }
+    XCTAssertEqual(refused, .notCalled)
+    let asked = Locked(0)
+    let answer = await device.startAdReports {
+      asked.withLock { $0 += 1 }
+      return true
+    }
+    print("startAdReports on this simulator: \(answer)")
+    XCTAssertNotEqual(answer, .notCalled)
+    XCTAssertEqual(asked.withLock { $0 }, 1)
+  }
+
   // MARK: - Threads
 
   /// The reads that can block answer while the main thread is busy, so they

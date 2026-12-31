@@ -206,6 +206,8 @@ final class InstallStateStoreTests: XCTestCase {
       let dates = InstallDates(executableCreatedMs: executable, libraryCreatedMs: library)
       XCTAssertEqual(try started(begin(dates)).isAppleAdsOwed, isNew)
       XCTAssertEqual(try json()["asa_owed"], isNew ? .bool(true) : nil)
+      XCTAssertEqual(store.current?.appleAdReports, isNew ? .open : nil, "the same rule")
+      XCTAssertEqual(try json()["apple_ad_reports"], isNew ? .string("open") : nil)
     }
     disk[.install] = nil
     restart()
@@ -247,6 +249,7 @@ final class InstallStateStoreTests: XCTestCase {
     let kept: JsonObject = [
       "referrer_claimed": .bool(true), "referrer_status": .string("organic"), "referrer_launches": .int(2),
       "referrer_sent": .bool(true), "asa_claimed": .bool(true), "asa_owed": .bool(true),
+      "apple_ad_reports": .string("called"),
       "recovered_from": .string("lost"),
     ]
     disk[.install] = SavedInstall.text("failed", agoMs: 0, kept)
@@ -263,6 +266,7 @@ final class InstallStateStoreTests: XCTestCase {
       $0.isAppleAdsOwed = true
       $0.isReferrerSent = true
       $0.referrerLaunches = 3
+      $0.appleAdReports = .called
     }
     store.startAgain(insteadOf: "lost", nowMs: Self.start + 7)
     // Also when the app is closed before the try.
@@ -281,6 +285,7 @@ final class InstallStateStoreTests: XCTestCase {
       XCTAssertEqual(state.referrerStatus, "not_android")
       XCTAssertFalse(state.isAppleAdsClaimed, "that was the token of the lost one")
       XCTAssertFalse(state.isAppleAdsOwed)
+      XCTAssertEqual(state.appleAdReports, .called, "the app on the phone is the same")
       XCTAssertFalse(state.isReferrerSent)
       XCTAssertEqual(state.referrerLaunches, 0)
     }

@@ -107,6 +107,7 @@ AdtoSDK AdtoClickParams: conforms to Swift.Sendable
 AdtoSDK AdtoClickParams: conforms to Swift.SendableMetatype
 AdtoSDK AdtoClickParams: struct AdtoClickParams
 AdtoSDK AdtoCollection.adId: case adId
+AdtoSDK AdtoCollection.appleAdReports: case appleAdReports
 AdtoSDK AdtoCollection.appleSearchAdsToken: case appleSearchAdsToken
 AdtoSDK AdtoCollection.deviceTier: case deviceTier
 AdtoSDK AdtoCollection.pasteboard: case pasteboard
