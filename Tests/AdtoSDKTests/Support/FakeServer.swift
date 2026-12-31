@@ -145,6 +145,7 @@ final class FakeServer: Sendable {
     }
     if let canned { return canned }
     if request.path == "/api/v1/app-installs" { return .wire("install-verdict-organic") }
+    if request.path.hasSuffix("/claim") { return Claims.unchanged }
     if request.path == "/api/v1/sdk-config" { return .wire("sdk-config") }
     if request.path.hasPrefix("/api/v1/resolve/") { return .wire("resolution") }
     return Reply()
