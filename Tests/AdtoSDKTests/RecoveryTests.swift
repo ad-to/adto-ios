@@ -56,7 +56,7 @@ final class RecoveryTests: XCTestCase {
     XCTAssertFalse(claims.entries.contains("signals"))
     XCTAssertEqual(heard.withLock { $0.map(\.installId) }, [Self.new])
     XCTAssertEqual(h.savedInstall?["status"], .string("tracked"))
-    XCTAssertEqual(h.savedInstall?["asa_claimed"], .bool(true))
+    XCTAssertEqual(h.savedInstall?["asa_claimed"], .bool(false), "that was the token of the lost one")
     XCTAssertEqual(h.savedInstall?["package_first_install_ts"], .int(1_798_000_000_000))
     XCTAssertEqual(h.savedState?["install_id"], .string(Self.new))
     // The new one is known to the server.

@@ -67,7 +67,8 @@ final class ClaimOrderTests: XCTestCase {
     let h = harness()
     let token = h.device.hold(.appleAdsToken)
     await h.open(Claims.withToken)
-    let old = await h.core { $0.slots.claims.signals(isRecovery: false, generation: $0.generation) }
+    let state = InstallState(status: .pending, attemptID: "a", attempt: 1, createdAtMs: 0)
+    let old = await h.core { $0.slots.claims.signals(for: state, generation: $0.generation) }
     try await h.adto.setEnabled(false)
     try await h.adto.setEnabled(true)
     await h.settle()
@@ -139,12 +140,12 @@ final class ClaimOrderTests: XCTestCase {
     XCTAssertEqual(h.savedInstall?["status"], .string("tracked"))
     XCTAssertEqual(h.device.reads.count, reads)
     XCTAssertEqual(h.server.claims.count, 0)
-    // It does not know that the token went with it, so the next launch sends it once more.
+    // The write that says so also says that the token went with it, so nothing is left.
+    XCTAssertEqual(h.savedInstall?["asa_claimed"], .bool(true))
     try await h.adto.setEnabled(true)
     await h.relaunch()
     await h.open(Claims.withToken)
-    XCTAssertEqual(h.server.claimBodies, [Claims.tokenClaim])
-    XCTAssertEqual(h.savedInstall?["asa_claimed"], .bool(true))
+    XCTAssertEqual(h.server.claims.count, 0)
   }
 
   func testANoStopsTheClearing() async throws {

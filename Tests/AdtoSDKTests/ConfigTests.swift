@@ -11,7 +11,7 @@ final class ConfigTests: XCTestCase {
     XCTAssertFalse(config.debugLogging)
     XCTAssertNil(config.environment)
     XCTAssertTrue(config.collectsDeviceTier)
-    XCTAssertFalse(config.collectsAppleSearchAdsToken)
+    XCTAssertNil(config.appleAdsSetting, "the dashboard decides")
     // Left to the dashboard.
     XCTAssertNil(config.pasteboardSetting)
     XCTAssertEqual(config.effectiveBaseUrl, "https://api.adto.app")
@@ -22,11 +22,11 @@ final class ConfigTests: XCTestCase {
     var config = AdtoConfig(apiKey: "k")
     config.collect = []
     XCTAssertFalse(config.collectsDeviceTier)
-    XCTAssertFalse(config.collectsAppleSearchAdsToken)
+    XCTAssertEqual(config.appleAdsSetting, false)
     XCTAssertEqual(config.pasteboardSetting, false)
     config.collect = [.deviceTier, .pasteboard, .appleSearchAdsToken]
     XCTAssertTrue(config.collectsDeviceTier)
-    XCTAssertTrue(config.collectsAppleSearchAdsToken)
+    XCTAssertEqual(config.appleAdsSetting, true)
     XCTAssertEqual(config.pasteboardSetting, true)
   }
 

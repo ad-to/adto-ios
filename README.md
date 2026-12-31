@@ -367,19 +367,31 @@ a later one still counts. To never read the pasteboard, leave it out of the `col
 config.collect = [.deviceTier]
 ```
 
+This also turns off Apple Ads. Adding `.appleSearchAdsToken` explicitly enables reads even on older installs and
+overrides the dashboard switch. On iOS 16.1 through 16.5 those reads can reset SKAdNetwork conversion values.
+
 Then also set **Pasteboard read at first launch** to **Off** in **Dashboard → Apps → your app → Advanced**. Otherwise
 iPhone taps still get a page that copies a link which nothing reads.
 
 ### Apple Ads
 
-To see which Apple Ads campaign brought an install, add its token to the list. It is off by default:
+AdTo shows which Apple Ads campaign brought an install. The SDK reads Apple's token for it at the first launch. This is
+on by default. The user sees no question, and the SDK never reads the advertising id.
+
+To turn it off, use the **Apple Ads** switch in **Dashboard → Apps → your app → Integrations**, or a `collect` list
+without `.appleSearchAdsToken`:
 
 ```swift
-config.collect = [.deviceTier, .pasteboard, .appleSearchAdsToken]
+config.collect = [.deviceTier, .pasteboard]
 ```
 
-The list is exact, so `.pasteboard` here turns the paste on whatever the dashboard says. Leave it out if no page of
-yours copies the link.
+To prevent the SDK from reading or sending the token even on the first launch, set `collect` without
+`.appleSearchAdsToken`. The dashboard switch takes effect once the SDK receives the setting. Before then, the SDK may
+send a token, which the server discards when the switch is off. By default only new installs send it.
+
+The list is exact and goes before the dashboard, so `.pasteboard` here turns the paste on whatever the dashboard says.
+
+While Apple Ads is on, include **Advertising Data** in your App Store privacy answers.
 
 The answer is in `install.appleSearchAds`. While its `status` is `pending`, call `getAttributionData()` at a later
 launch.

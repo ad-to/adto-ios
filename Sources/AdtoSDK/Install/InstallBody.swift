@@ -29,9 +29,9 @@ extension InstallReads {
 
   /// All reads at the same time.
   ///
-  /// - Parameter isRecovery: see `ClaimsSlot.signals`.
+  /// - Parameter state: the install as this try began.
   static func all(
-    _ line: AdtoLine, dates: InstallDates?, isRecovery: Bool, generation: Int
+    _ line: AdtoLine, dates: InstallDates?, state: InstallState, generation: Int
   ) async -> InstallReads {
     let seams = line.seams
     let device = seams.device
@@ -40,7 +40,7 @@ extension InstallReads {
       return (
         core.config?.collectsDeviceTier ?? false, core.device.appInfo(generation: generation),
         core.device.deviceID(generation: generation),
-        core.slots.claims.signals(isRecovery: isRecovery, generation: generation)
+        core.slots.claims.signals(for: state, generation: generation)
       )
     }
     @Sendable func read<Value: Sendable>(_ isWanted: Bool = true, _ read: @escaping Job<Value?>) async -> Value? {

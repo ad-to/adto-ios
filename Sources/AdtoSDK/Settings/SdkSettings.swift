@@ -9,6 +9,8 @@ struct SdkSettings: Sendable, Equatable {
   var fbAppID: String?
   /// For Android.
   var oemStoreReferrers = true
+  /// The switch for the Apple Ads token. On also when the server does not say.
+  var appleAdsToken = true
   /// Whether the pasteboard is read at the first launch. Nil: as usual, which on
   /// iOS is yes.
   var readClipboardOnInstall: Bool?
@@ -34,6 +36,7 @@ extension SdkSettings {
       appID: json["app_id"]?.string ?? "",
       fbAppID: json["fb_app_id"]?.string,
       oemStoreReferrers: json["oem_store_referrers"]?.bool ?? usual.oemStoreReferrers,
+      appleAdsToken: json["apple_ads_token"]?.bool ?? usual.appleAdsToken,
       readClipboardOnInstall: json["read_clipboard_on_install"]?.bool,
       iosTapToStore: json["ios_tap_to_store"]?.bool ?? usual.iosTapToStore,
       iosAppScheme: json["ios_app_scheme"]?.string,
@@ -52,6 +55,7 @@ extension SdkSettings {
       "app_id": .string(appID),
       "fb_app_id": Json(fbAppID) ?? .null,
       "oem_store_referrers": .bool(oemStoreReferrers),
+      "apple_ads_token": .bool(appleAdsToken),
       "read_clipboard_on_install": Json(readClipboardOnInstall) ?? .null,
       "ios_tap_to_store": .bool(iosTapToStore),
       "ios_app_scheme": Json(iosAppScheme) ?? .null,

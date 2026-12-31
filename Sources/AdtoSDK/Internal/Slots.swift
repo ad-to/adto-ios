@@ -52,15 +52,17 @@ struct InstallSignals: Sendable, Equatable {
   /// The AdTo link on the pasteboard.
   var pasteboardLink: String?
   var appleAdsToken: String?
+  /// Whether this try wanted that token. Decided once, before the read.
+  var isAppleAdsWanted = false
 }
 
 /// Reads those signals, also when they come late.
 protocol ClaimsSlot: AnyObject {
   /// Within the time an install may wait.
   ///
-  /// - Parameter isRecovery: the install was registered before, so the
-  ///   pasteboard is left alone.
-  func signals(isRecovery: Bool, generation: Int) -> Job<InstallSignals>
+  /// - Parameter state: the install as this try began. When it was registered before,
+  ///   the pasteboard is left alone.
+  func signals(for state: InstallState, generation: Int) -> Job<InstallSignals>
   /// The server answered the install.
   func afterRegistered(_ install: AdtoInstall, generation: Int)
   /// A later launch, after its first screen. Not called when this one registered the
@@ -176,7 +178,7 @@ final class NoInstall: InstallSlot {
 }
 
 final class NoClaims: ClaimsSlot {
-  func signals(isRecovery: Bool, generation: Int) -> Job<InstallSignals> { { InstallSignals() } }
+  func signals(for state: InstallState, generation: Int) -> Job<InstallSignals> { { InstallSignals() } }
   func afterRegistered(_ install: AdtoInstall, generation: Int) {}
   func lateClaimAtStart(generation: Int) {}
   func collectionOff() {}

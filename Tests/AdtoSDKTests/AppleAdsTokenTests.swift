@@ -2,8 +2,8 @@ import XCTest
 
 @testable import AdtoSDK
 
-/// The Apple Ads token: with the install, or claimed by a later launch until the server
-/// has it.
+/// The Apple Ads token when `collect` names it: with the install, or claimed by a later
+/// launch until the server has it. `AppleAdsDefaultTests` has it without `collect`.
 final class AppleAdsTokenTests: XCTestCase {
   private func harness(_ token: String? = Claims.token) -> Harness {
     let h = Harness.withALink(nil)
@@ -20,17 +20,27 @@ final class AppleAdsTokenTests: XCTestCase {
     return h
   }
 
-  func testItIsOnlyReadWhenTheAppSaysSo() async {
-    for collect in [nil, [.deviceTier, .pasteboard]] as [Set<AdtoCollection>?] {
-      for h in [harness(), registered()] {
-        var config = Harness.config
-        config.collect = collect
-        await h.open(config)
-        XCTAssertEqual(h.device.count(of: .appleAdsToken), 0)
-        XCTAssertTrue(h.server.installs.allSatisfy { $0["asa_token"] == nil })
-        XCTAssertEqual(h.server.claims.count, 0)
-      }
+  func testItIsNeverReadWhenTheListLeavesItOut() async {
+    for h in [harness(), registered(), registered(Claims.token, ["asa_owed": .bool(true)])] {
+      h.saveSettings(["apple_ads_token": .bool(true)])
+      var config = Harness.config
+      config.collect = [.deviceTier, .pasteboard]
+      await h.open(config)
+      XCTAssertEqual(h.device.count(of: .appleAdsToken), 0)
+      XCTAssertTrue(h.server.installs.allSatisfy { $0["asa_token"] == nil })
+      XCTAssertEqual(h.server.claims.count, 0)
     }
+  }
+
+  func testTheListGoesBeforeTheDashboard() async {
+    let h = harness()
+    h.saveSettings(["apple_ads_token": .bool(false)])
+    await h.open(Claims.withToken)
+    XCTAssertEqual(h.server.installs.map { $0["asa_token"] }, [.string(Claims.token)])
+    let old = registered()
+    old.saveSettings(["apple_ads_token": .bool(false)])
+    await old.open(Claims.withToken)
+    XCTAssertEqual(old.server.claimBodies, [Claims.tokenClaim])
   }
 
   func testATokenThatWentWithTheInstallIsNotClaimed() async {

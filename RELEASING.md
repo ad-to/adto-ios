@@ -8,7 +8,8 @@ So everything is checked before the tag.
 ## Every release
 
 1. In a pull request, set the version in `Sources/AdtoSDK/SDKVersion.swift` and in the install text of
-   `README.md`. `CHANGELOG.md` starts with `## [<version>] - <date>`, the date as `2027-01-31`.
+   `README.md`. `CHANGELOG.md` starts with `## [<version>] - <date>`, the date as `2027-01-31`. It takes the
+   place of `## [Unreleased]`.
 2. Merge it, and wait until CI on `main` is green.
 3. On that commit, check and tag:
    ```bash

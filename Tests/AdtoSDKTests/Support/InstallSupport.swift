@@ -43,8 +43,8 @@ final class FakeClaims: Sendable {
     let claims: FakeClaims
     init(_ claims: FakeClaims) { self.claims = claims }
 
-    func signals(isRecovery: Bool, generation: Int) -> Job<InstallSignals> {
-      claims.add(isRecovery ? "signals of a recovery" : "signals")
+    func signals(for state: InstallState, generation: Int) -> Job<InstallSignals> {
+      claims.add(state.recoveredFrom != nil ? "signals of a recovery" : "signals")
       return { [claims] in
         await claims.hold.wait()
         return claims.signals
@@ -74,10 +74,14 @@ extension Harness {
   var savedState: JsonObject? { disk[.sdkState].flatMap { Json($0)?.object } }
 
   /// The settings of an earlier launch, so that nothing waits for them.
-  func saveSettings() {
+  func saveSettings(_ fields: JsonObject = [:]) {
     let owner = SdkSettingsStore.owner(of: Harness.config)
-    disk[.serverSettings] =
-      #"{"fetched_at":"\#(IsoTime.text(ms: time.wallMs()))","owner":"\#(owner)","config":{"cache_seconds":3600}}"#
+    var settings: JsonObject = ["cache_seconds": .int(3_600)]
+    for (key, value) in fields.pairs { settings[key] = value }
+    let file: JsonObject = [
+      "fetched_at": .string(IsoTime.text(ms: time.wallMs())), "owner": .string(owner), "config": .object(settings),
+    ]
+    disk[.serverSettings] = Json.object(file).text
   }
 
   /// What the app hears about the install from now on.
