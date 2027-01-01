@@ -4,7 +4,7 @@ All notable changes to adto-ios are listed here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0-beta.2] - 2026-12-31
+## [1.0.0-beta.2] - 2027-01-01
 
 **Read this before you update: the Apple Ads token is now on by default.** While it is on, your App Store
 privacy answers need **Advertising Data**. To keep it off, use the Apple Ads switch in the dashboard
