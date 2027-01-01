@@ -41,6 +41,11 @@ All notable changes to adto-ios are listed here. The format is based on
     your value.
   - The registration of the install says how it went, in the new fields `apple_ad_reports` and
     `apple_ad_reports_error`.
+  - For an account that has begun the setup in the dashboard, the SDK prints once in each launch which lines to paste
+    into your target's `Info.plist`, or that another tool gets the reports. It does so with `debugLogging` only.
+    `diagnostics()` has the same text in its warnings.
+  - The registration of the install also says whether these lines are there, in the new field
+    `apple_ad_reports_endpoint`: `adto`, `other` or `none`. Another address is never sent.
   - `AdtoSDK` has a privacy manifest of its own now, next to the shared one. It says that the SDK reads one switch of
     Meta's SDK in your app's UserDefaults.
 

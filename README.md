@@ -446,7 +446,12 @@ add `.appleAdReports` to your `collect` list. Then the SDK sets the value next t
 >   `collect` list without `.appleAdReports`.
 
 The registration of the install tells AdTo how it went, such as `registered`, `no_endpoint` or `left_to_meta`, and the
-code of the error when iOS answers with one.
+code of the error when iOS answers with one. It also says whether `Info.plist` has AdTo's address, another one or none.
+Another address is never sent.
+
+**The SDK can tell you when the lines are missing.** When you have begun the setup in the dashboard, it prints them once
+in each launch with `debugLogging`, and [`diagnostics()`](#check-the-setup) lists them. Each key takes one address: if
+another tool's address is there, replacing it stops the reports to that tool.
 
 ### Advertising ID (IDFA)
 
@@ -716,6 +721,7 @@ func checkAdto() async {
 | `The URL scheme … is not in Info.plist …` | [Add the scheme](#3-let-your-app-open-your-links) to the app |
 | `The link domain … is not in AdtoConfig.linkDomains …` | [List the domain](#your-own-link-domain) |
 | `This build expects a test key, but …` | Use the key of the other environment |
+| `Apple's ad reports do not reach AdTo yet …` or `… go to another tool …` | [Add the lines](#apples-ad-reports) to `Info.plist`, or turn the reports off in the dashboard |
 | `The app could not be compared with the dashboard …` | Check the key and the connection, turn collection on, and try again |
 
 It cannot see your Associated Domains. Test those with a real link on an iPhone.

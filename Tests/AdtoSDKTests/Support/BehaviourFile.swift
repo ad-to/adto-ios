@@ -293,6 +293,7 @@ enum BehaviourFormat {
               "start": object([
                 "setup": one(of: setups), "files": files, "answers": answers, "referrers": referrers,
                 "server_ahead": offset,
+                "info_plist": object(["NSAdvertisingAttributionReportEndpoint": text, "AttributionCopyEndpoint": text]),
               ]),
               "steps": list { try step($0, $1, in: steps) },
             ], needs: ["id", "topic", "about", "source", "steps"])(value, value.object?["id"]?.string ?? place)

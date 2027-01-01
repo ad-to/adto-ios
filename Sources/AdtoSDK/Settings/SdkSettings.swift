@@ -13,6 +13,9 @@ struct SdkSettings: Sendable, Equatable {
   var appleAdsToken = true
   /// The switch for the start of Apple's reports about ads. On also when the server does not say.
   var appleAdReports = true
+  /// The address for these reports, once the account has begun to set them up. Only for a hint to
+  /// the developer.
+  var appleAdReportsEndpoint: String?
   /// Whether the pasteboard is read at the first launch. Nil: as usual, which on
   /// iOS is yes.
   var readClipboardOnInstall: Bool?
@@ -40,6 +43,7 @@ extension SdkSettings {
       oemStoreReferrers: json["oem_store_referrers"]?.bool ?? usual.oemStoreReferrers,
       appleAdsToken: json["apple_ads_token"]?.bool ?? usual.appleAdsToken,
       appleAdReports: json["apple_ad_reports"]?.bool ?? usual.appleAdReports,
+      appleAdReportsEndpoint: json["apple_ad_reports_endpoint"]?.string,
       readClipboardOnInstall: json["read_clipboard_on_install"]?.bool,
       iosTapToStore: json["ios_tap_to_store"]?.bool ?? usual.iosTapToStore,
       iosAppScheme: json["ios_app_scheme"]?.string,
@@ -60,6 +64,7 @@ extension SdkSettings {
       "oem_store_referrers": .bool(oemStoreReferrers),
       "apple_ads_token": .bool(appleAdsToken),
       "apple_ad_reports": .bool(appleAdReports),
+      "apple_ad_reports_endpoint": Json(appleAdReportsEndpoint) ?? .null,
       "read_clipboard_on_install": Json(readClipboardOnInstall) ?? .null,
       "ios_tap_to_store": .bool(iosTapToStore),
       "ios_app_scheme": Json(iosAppScheme) ?? .null,

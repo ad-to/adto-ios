@@ -143,6 +143,8 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
   carries the install id and the times of that moment.
 - **Logs and errors name nobody:** no link, id, key or value of the app. `diagnostics()` sends nothing.
   Its answer goes to the app alone, so it can name a bundle ID, a URL scheme and a link domain.
+  The address of another tool under Apple's keys for ad reports stays in the app: requests, logs and
+  `diagnostics()` only say that there is one.
 - **No test sleeps.** `Harness.settle` waits until nothing can go on, and `advance` lets time pass.
   A new `Task {}` is not seen by it, so the SDK starts jobs through `JobRunner` only.
 - **No test leaves this machine.** The real network is tested against `LocalServer`, not with a

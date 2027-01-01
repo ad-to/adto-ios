@@ -50,6 +50,8 @@ final class BehaviourRun {
     try write(start["files"]?.object ?? [:])
     answers.replace(start["answers"]?.object ?? [:])
     if let ahead = start["server_ahead"]?.string { h.server.aheadMs = try BehaviourFormat.ms(ahead) }
+    h.device.values.infoTexts = Dictionary(
+      uniqueKeysWithValues: (start["info_plist"]?.object?.pairs ?? []).map { ($0.key, $0.value.string ?? "") })
     for (index, step) in behaviourCase.steps.enumerated() {
       let name = try BehaviourFormat.name(of: step)
       do {
