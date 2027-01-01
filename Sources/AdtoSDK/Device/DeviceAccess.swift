@@ -24,6 +24,18 @@ protocol DeviceAccess: Sendable {
   /// The app's own URL schemes from its Info.plist.
   func urlSchemes() -> [String]
 
+  /// A text in the app's Info.plist, and nil for a value of another type.
+  func infoText(_ key: String) -> String?
+
+  /// A Boolean in the app's Info.plist, and nil for a value of another type.
+  func infoSwitch(_ key: String) -> Bool?
+
+  /// A Boolean in the app's own UserDefaults, and nil for a value of another type.
+  func savedSwitch(_ key: String) -> Bool?
+
+  /// Whether the app has a class with this name. One of Swift is `Module.Name`.
+  func hasClass(_ name: String) -> Bool
+
   /// Whether the pasteboard has a link. iOS asks the user nothing for this.
   func pasteboardHasLink() async -> Bool?
 
@@ -36,6 +48,12 @@ protocol DeviceAccess: Sendable {
 
   /// Empties the pasteboard. False when that was not done.
   func clearPasteboard() async -> Bool
+
+  /// Sets the conversion value of this install to 0, without a coarse value and without a lock.
+  /// Unlike the other calls it goes on when its task is cancelled.
+  ///
+  /// - Parameter isAllowed: asked once, directly before the call to iOS.
+  func startAdReports(if isAllowed: @escaping @Sendable () -> Bool) async -> AdReportsAnswer
 
   /// The Apple Ads attribution token. Always nil on the simulator.
   func appleAdsToken() async -> String?
@@ -55,4 +73,15 @@ protocol DeviceAccess: Sendable {
   func screen() async -> Screen?
 
   func displaySettings() async -> DisplaySettings?
+}
+
+/// How `startAdReports` ended.
+enum AdReportsAnswer: Equatable, Sendable {
+  /// It was not allowed any more, and iOS was not called.
+  case notCalled
+  case registered
+  /// Before iOS 15.4 there is only a method that Apple has deprecated, and it was not called.
+  case tooOld
+  /// - Parameter error: its domain and its code, which name nobody.
+  case failed(_ error: String)
 }

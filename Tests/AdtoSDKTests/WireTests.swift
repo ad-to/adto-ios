@@ -173,8 +173,11 @@ final class WireTests: XCTestCase {
     XCTAssertEqual(settings.username, "acme")
     XCTAssertEqual(settings.environment, .live)
     XCTAssertEqual(settings.readClipboardOnInstall, true)
-    let written = Json.object(settings.json).text
-    XCTAssertEqual(Json(written)?.object, json, "nothing is lost")
+    var written = Json(Json.object(settings.json).text)?.object
+    // The sample is from before this switch, which is on then.
+    XCTAssertEqual(written?["apple_ad_reports"], .bool(true))
+    written?["apple_ad_reports"] = nil
+    XCTAssertEqual(written, json, "nothing is lost")
   }
 
   func testAnError() throws {

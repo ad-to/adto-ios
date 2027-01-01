@@ -1,6 +1,7 @@
 #if canImport(UIKit)
 internal import AdtoShared
 import Foundation
+import StoreKit
 import UIKit
 
 /// The real phone: the shared files, with types.
@@ -46,6 +47,39 @@ struct SystemDevice: DeviceAccess {
 
   func urlSchemes() -> [String] {
     SharedReads.urlSchemes()
+  }
+
+  func infoText(_ key: String) -> String? {
+    Bundle.main.object(forInfoDictionaryKey: key) as? String
+  }
+
+  func infoSwitch(_ key: String) -> Bool? {
+    Bundle.main.object(forInfoDictionaryKey: key) as? Bool
+  }
+
+  func savedSwitch(_ key: String) -> Bool? {
+    UserDefaults.standard.object(forKey: key) as? Bool
+  }
+
+  func hasClass(_ name: String) -> Bool {
+    NSClassFromString(name) != nil
+  }
+
+  func startAdReports(if isAllowed: @escaping @Sendable () -> Bool) async -> AdReportsAnswer {
+    guard #available(iOS 15.4, *) else { return .tooOld }
+    let answer = Answer<AdReportsAnswer>()
+    // Apple does not say whether the call blocks.
+    DispatchQueue.global(qos: .userInitiated).async {
+      guard isAllowed() else {
+        answer.give(.notCalled)
+        return
+      }
+      SKAdNetwork.updatePostbackConversionValue(0) { error in
+        let error = error.map { $0 as NSError }
+        answer.give(error.map { .failed("\($0.domain) \($0.code)") } ?? .registered)
+      }
+    }
+    return await answer.value() ?? .notCalled
   }
 
   func pasteboardHasLink() async -> Bool? {

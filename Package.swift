@@ -18,7 +18,7 @@ let package = Package(
       resources: [.process("Copied/PrivacyInfo.xcprivacy")],
       swiftSettings: [.swiftLanguageMode(.v5)]
     ),
-    .target(name: "AdtoSDK", dependencies: ["AdtoShared"]),
+    .target(name: "AdtoSDK", dependencies: ["AdtoShared"], resources: [.process("PrivacyInfo.xcprivacy")]),
     .target(
       name: "AdtoAdId",
       dependencies: ["AdtoSDK"],

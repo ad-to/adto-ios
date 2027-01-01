@@ -195,6 +195,30 @@ final class InstallStateStoreTests: XCTestCase {
 
   private static let new = InstallDates(executableCreatedMs: 1_000 - 3 * day, libraryCreatedMs: 1_000)
 
+  /// Stricter than for the token, because the call can't be taken back.
+  func testTheReportsOfAppleAreOpenOnlyForAnInstallThatIsSurelyNew() throws {
+    let hour: Int64 = 3_600_000
+    let start = 5 * Self.day
+    let cases: [(executable: Int64?, library: Int64?, documents: Int64?, isOpen: Bool, isOwed: Bool)] = [
+      (-3 * Self.day, 0, 0, true, true), (hour, 0, 0, true, true), (hour + 1, 0, 0, false, true),
+      (Self.day, 0, 0, false, true), (0, 0, -hour, true, true), (0, 0, -hour - 1, false, true),
+      (0, -hour - 1, 0, false, true), (0, 0, nil, false, true), (nil, 0, 0, false, false), (0, nil, 0, false, false),
+    ]
+    for item in cases {
+      func ms(_ ms: Int64?) -> Int64? { ms.map { start + $0 } }
+      disk[.install] = nil
+      restart()
+      _ = try started(
+        begin(
+          InstallDates(
+            executableCreatedMs: ms(item.executable), libraryCreatedMs: ms(item.library),
+            documentsCreatedMs: ms(item.documents))))
+      XCTAssertEqual(store.current?.appleAdReports, item.isOpen ? .open : nil, "\(item)")
+      XCTAssertEqual(try json()["apple_ad_reports"], item.isOpen ? .string("open") : nil, "\(item)")
+      XCTAssertEqual(store.current?.isAppleAdsOwed, item.isOwed, "\(item)")
+    }
+  }
+
   func testOnlyTheFirstTryOfANewInstallOwesAToken() throws {
     let cases: [(executable: Int64?, library: Int64?, isNew: Bool)] = [
       (1_000 - 3 * Self.day, 1_000, true), (1_000 + Self.day, 1_000, true), (1_001 + Self.day, 1_000, false),
@@ -247,6 +271,7 @@ final class InstallStateStoreTests: XCTestCase {
     let kept: JsonObject = [
       "referrer_claimed": .bool(true), "referrer_status": .string("organic"), "referrer_launches": .int(2),
       "referrer_sent": .bool(true), "asa_claimed": .bool(true), "asa_owed": .bool(true),
+      "apple_ad_reports": .string("failed"), "apple_ad_reports_error": .string("SKANErrorDomain 10"),
       "recovered_from": .string("lost"),
     ]
     disk[.install] = SavedInstall.text("failed", agoMs: 0, kept)
@@ -263,6 +288,8 @@ final class InstallStateStoreTests: XCTestCase {
       $0.isAppleAdsOwed = true
       $0.isReferrerSent = true
       $0.referrerLaunches = 3
+      $0.appleAdReports = .called
+      $0.appleAdReportsError = "SKANErrorDomain 10"
     }
     store.startAgain(insteadOf: "lost", nowMs: Self.start + 7)
     // Also when the app is closed before the try.
@@ -281,6 +308,8 @@ final class InstallStateStoreTests: XCTestCase {
       XCTAssertEqual(state.referrerStatus, "not_android")
       XCTAssertFalse(state.isAppleAdsClaimed, "that was the token of the lost one")
       XCTAssertFalse(state.isAppleAdsOwed)
+      XCTAssertEqual(state.appleAdReports, .called, "the app on the phone is the same")
+      XCTAssertEqual(state.appleAdReportsError, "SKANErrorDomain 10")
       XCTAssertFalse(state.isReferrerSent)
       XCTAssertEqual(state.referrerLaunches, 0)
     }

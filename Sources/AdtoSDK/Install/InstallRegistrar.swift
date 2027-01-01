@@ -11,6 +11,7 @@ final class InstallRegistrar: InstallSlot {
   private unowned let core: Core
   /// The saved state of the install, also for the late signals.
   let store: InstallStateStore
+  private(set) lazy var appleAdReports = AppleAdReports(core, store)
 
   /// There is never more than one at a time: two could register the install twice.
   private var isTrying = false
@@ -47,6 +48,8 @@ final class InstallRegistrar: InstallSlot {
 
   func collectionOn(_ cause: CollectionCause) {
     core.pingOncePerDay()
+    // For an install that is settled. A try does it for the others.
+    appleAdReports.decide()
     if !isSettled { start() }
   }
 
@@ -219,7 +222,10 @@ final class InstallRegistrar: InstallSlot {
       core.state.setInstallID(nil)
     }
     if saved?.documentsCreatedMs == nil || dates?.documentsCreatedMs != nil { isChecked = true }
-    switch store.begin(dates, nowMs: core.seams.clock.wallMs()) {
+    let decision = store.begin(dates, nowMs: core.seams.clock.wallMs())
+    // Before the reads, so that the request can say how it went.
+    appleAdReports.decide()
+    switch decision {
     case .start(let state): return .register(state)
     case .inFlight(let leftMs): return .over(.inFlight(leftMs: leftMs))
     case .tracked:
@@ -254,6 +260,7 @@ final class InstallRegistrar: InstallSlot {
     registeredThisProcess = true
     isChecked = true
     core.seams.log.debug("The install is registered")
+    appleAdReports.installRegistered()
     core.publish(install)
     if core.canSend(generation) { core.slots.claims.afterRegistered(install, generation: generation) }
   }

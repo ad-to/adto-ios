@@ -45,7 +45,7 @@ final class InstallBodyTests: XCTestCase {
         + #""logged_via":"ios_native_sdk_auto","timestamp":"2026-12-25T12:00:00.000Z"}"#)!,
     "attempt": .int(1), "created_at_client": .string("2026-12-25T12:00:00.000Z"),
     "sent_at_client": .string("2026-12-25T12:00:00.000Z"), "referrer_status": .string("not_android"),
-    "referrer_attempts": .int(0), "referrer_wait_ms": .int(0),
+    "referrer_attempts": .int(0), "referrer_wait_ms": .int(0), "apple_ad_reports": .string("no_endpoint"),
   ]
   private static let app: [String: Json] = [
     "app_version": .string("1.0.0"), "app_build_number": .string("1"), "package_name": .string("app.adto.harness"),

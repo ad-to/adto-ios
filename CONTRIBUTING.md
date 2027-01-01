@@ -14,7 +14,7 @@ Never report a security problem in public. Write to hello@adto.app with `SECURIT
 | `Sources/AdtoSDK/Internal/` | `AdtoLine` runs the SDK's work in order, `Core` holds its state, answers for the choice about collection and starts the parts behind it. `Seams.swift` has the protocols for everything outside, `Slots.swift` those for the parts behind `Core`. `Waits.swift` has the waits that an opt-out ends, `AppStarts.swift` tells when the user sees the app. `Wire.swift` reads the server's answers. `SDKMark.swift` tells whether another AdTo SDK has started in the same app |
 | `Sources/AdtoSDK/Network/` | `ApiClient` signs and sends requests, `ServerClock` corrects the phone's clock, `RetryPolicy` says what is sent again, `UrlSessionTransport` is the real network |
 | `Sources/AdtoSDK/Settings/` | The account's settings: the model, the saved copy and the request |
-| `Sources/AdtoSDK/Install/` | `InstallRegistrar` registers the install and says when it is tried again, `InstallStateStore` keeps how far that is, `InstallBody` says what is sent, `DevicePing` counts the active days |
+| `Sources/AdtoSDK/Install/` | `InstallRegistrar` registers the install and says when it is tried again, `InstallStateStore` keeps how far that is, `InstallBody` says what is sent, `AppleAdReports` lets Apple's reports about ads begin, `DevicePing` counts the active days |
 | `Sources/AdtoSDK/Claims/` | What the pasteboard and Apple Ads know about the install. `LateClaims` gives it to the registration or claims it later, `PasteboardGate` reads and clears the pasteboard and says which links count |
 | `Sources/AdtoSDK/Events/` | `Telemetry` makes the events of the app's calls, with `EventMetadata` and `ScreenParams` for its values. `EventQueue` keeps them on the phone until they are sent, `EventSender` sends a batch |
 | `Sources/AdtoSDK/Insight/` | What the app can ask about: `AttributionRead` asks the server for the attribution, `Diagnostics` compares the app with the account's settings |
@@ -126,6 +126,14 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
 - **By default only a new install sends the Apple Ads token.** The write that starts the first try of one
   sets `asa_owed`, and nothing else does. Without a `collect` list every read needs it, so a phone that had
   the app before sends nothing. The write that says `tracked` settles it.
+- **The first conversion value is set at most once for each install.** `apple_ad_reports` in the file of the install is
+  `open` only for one that is surely new, by a stricter rule than that of the Apple Ads token (`isSurelyNew`). It becomes
+  `called` before iOS is called, and nothing calls after that. A process that ends in between leaves an install without
+  reports: a second call could lower a value that something else has set. Only a call that a no surely stopped opens it again.
+  The SDK never calls before it has fresh settings, because nobody can take the call back: saved ones can be older than a
+  change in the dashboard. Every other word is final.
+- **The list of other SDKs (`OtherAdSDK`) has names from their source or binary.** Look there before you add or change one.
+  In doubt an SDK belongs in the list: a missing one can lose a value, one too many only leaves an app without reports.
 - **`identify` saves the customer, then the event, then the values.** The saved values stop a repeat,
   so they come last: a process that ends in between must not lose the customer or the event. Their
   text is the same in all AdTo SDKs.
@@ -151,7 +159,8 @@ tool/check_api.sh build/release/Build/Products/Release-iphoneos    # --update ac
 - **The question about tracking is asked only when iOS can show it.** Without `NSUserTrackingUsageDescription`
   iOS ends the app, so `requestTracking` looks for that text first. Then it waits until the app is active. Two calls at
   once ask once, and one that is cancelled takes nothing from the other.
-- What the SDK reads must be in the privacy manifest.
+- What the SDK reads must be in the privacy manifest. The one in `AdtoShared` is the same in all AdTo SDKs. What only
+  this SDK does is in the one of `AdtoSDK`.
 - The version is in `Sources/AdtoSDK/SDKVersion.swift` only. `CHANGELOG.md` has an entry for it.
   [RELEASING.md](RELEASING.md) says how a version is published.
 - A bug fix starts with a test that fails without it.

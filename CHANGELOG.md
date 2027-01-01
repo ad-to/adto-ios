@@ -18,9 +18,31 @@ All notable changes to adto-ios are listed here. The format is based on
     with `enabled: false`, ask, and then call `setEnabled(true)`.
   - A `collect` list is exact here too: with one, add the new `.adId`.
   - **This can break your build:** a `switch` over `AdtoCollection` that names every case and has no `default`
-    needs the new `.adId`.
+    needs the new `.adId` and `.appleAdReports`.
   - **App Store privacy answers:** with the product, Device ID is linked to the user and used for tracking.
     The product has its own privacy manifest that says so.
+- **Apple's ad reports start by themselves.** Apple sends copies of its ad reports (SKAdNetwork,
+  AdAttributionKit) only after the app has set its conversion value once. When your `Info.plist` has
+  `NSAdvertisingAttributionReportEndpoint` or `AttributionCopyEndpoint`, the SDK now sets it to 0 on the first
+  launch of a new install, one time. The README says [how to use it](README.md#apples-ad-reports).
+  - Without one of these keys no value is set. The SDK now links StoreKit, which is part of iOS, in every app.
+  - A user who gets the SDK with a build more than an hour newer than the install sets nothing. An update within that
+    hour, or one that was built before the user installed the app, can count as a new install. If that version also
+    drops an SDK that set conversion values, the 0 can replace its value: keep `.appleAdReports` out of your `collect`
+    list in that one version.
+  - It happens at most 60 days after the install.
+  - It stays silent next to another SDK that sets conversion values, such as Adjust's or Meta's. **Naming
+    `.appleAdReports` in a `collect` list goes before that, and can replace the value of the other SDK.** Do it only
+    when the SKAdNetwork part of that SDK is off.
+  - It waits for a yes when collection starts off. It can't be taken back later.
+  - To turn it off, use a `collect` list without the new `.appleAdReports`. A list that you already have is exact,
+    so it stays off there until you add it.
+  - **If your own code sets conversion values, turn it off.** The SDK can't see that, and its 0 could replace
+    your value.
+  - The registration of the install says how it went, in the new fields `apple_ad_reports` and
+    `apple_ad_reports_error`.
+  - `AdtoSDK` has a privacy manifest of its own now, next to the shared one. It says that the SDK reads one switch of
+    Meta's SDK in your app's UserDefaults.
 
 ## [1.0.0-beta.2] - 2027-01-01
 

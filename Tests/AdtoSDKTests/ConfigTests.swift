@@ -14,6 +14,7 @@ final class ConfigTests: XCTestCase {
     XCTAssertNil(config.appleAdsSetting, "the dashboard decides")
     // Left to the dashboard.
     XCTAssertNil(config.pasteboardSetting)
+    XCTAssertNil(config.appleAdReportsSetting)
     XCTAssertNil(config.advertisingIdProvider)
     XCTAssertFalse(config.collectsAdId)
     XCTAssertEqual(config.effectiveBaseUrl, "https://api.adto.app")
@@ -25,11 +26,16 @@ final class ConfigTests: XCTestCase {
     config.collect = []
     XCTAssertFalse(config.collectsDeviceTier)
     XCTAssertEqual(config.appleAdsSetting, false)
+    XCTAssertEqual(config.appleAdReportsSetting, false)
     XCTAssertEqual(config.pasteboardSetting, false)
     config.collect = [.deviceTier, .pasteboard, .appleSearchAdsToken]
     XCTAssertTrue(config.collectsDeviceTier)
     XCTAssertEqual(config.appleAdsSetting, true)
     XCTAssertEqual(config.pasteboardSetting, true)
+    XCTAssertEqual(config.appleAdReportsSetting, false)
+    config.collect = [.appleAdReports]
+    XCTAssertEqual(config.appleAdReportsSetting, true)
+    XCTAssertEqual(config.appleAdsSetting, false)
   }
 
   func testTheAdvertisingIDNeedsAProviderAndAPlaceInTheList() {

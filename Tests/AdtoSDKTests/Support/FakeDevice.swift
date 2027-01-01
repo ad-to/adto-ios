@@ -7,6 +7,8 @@ final class FakeDevice: DeviceAccess {
   enum Read: Hashable, Sendable {
     case appInfo, installDates, deviceID, pasteboardHasLink, pasteboardChangeCount, pasteboardLink, clearPasteboard
     case appleAdsToken, connectionType, osVersion, hardware, screen, displaySettings
+    /// Directly before the call that starts Apple's reports about ads, and the call itself.
+    case beforeAdReports, adReports
   }
 
   struct Values: Sendable {
@@ -22,6 +24,14 @@ final class FakeDevice: DeviceAccess {
     var keychainID: String?
     var launchInfo = LaunchInfo(appState: .active, isPrewarmed: false, isProtectedDataAvailable: true)
     var urlSchemes: [String] = []
+    /// In the Info.plist.
+    var infoTexts: [String: String] = [:]
+    var infoSwitches: [String: Bool] = [:]
+    /// In the UserDefaults of the app.
+    var savedSwitches: [String: Bool] = [:]
+    /// Of other SDKs in the app.
+    var classes: Set<String> = []
+    var adReports = AdReportsAnswer.registered
     /// Nil: nothing was copied.
     var pasteboardLink: String?
     var pasteboardChangeCount: Int? = 1
@@ -89,6 +99,17 @@ final class FakeDevice: DeviceAccess {
 
   @MainActor func launchInfo() -> LaunchInfo { values.launchInfo }
   func urlSchemes() -> [String] { values.urlSchemes }
+  func infoText(_ key: String) -> String? { values.infoTexts[key] }
+  func infoSwitch(_ key: String) -> Bool? { values.infoSwitches[key] }
+  func savedSwitch(_ key: String) -> Bool? { values.savedSwitches[key] }
+  func hasClass(_ name: String) -> Bool { values.classes.contains(name) }
+
+  func startAdReports(if isAllowed: @escaping @Sendable () -> Bool) async -> AdReportsAnswer {
+    _ = await answer(.beforeAdReports) { _ in true }
+    guard isAllowed() else { return .notCalled }
+    return await answer(.adReports) { $0.adReports } ?? .notCalled
+  }
+
   func pasteboardHasLink() async -> Bool? { await answer(.pasteboardHasLink) { $0.pasteboardLink != nil } }
   func pasteboardChangeCount() async -> Int? { await answer(.pasteboardChangeCount) { $0.pasteboardChangeCount } }
   func readPasteboardLink() async -> String? { await answer(.pasteboardLink) { $0.pasteboardLink } }

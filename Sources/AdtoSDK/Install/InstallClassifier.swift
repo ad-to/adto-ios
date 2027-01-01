@@ -26,4 +26,19 @@ enum InstallClassifier {
     guard let executable = dates?.executableCreatedMs, let library = dates?.libraryCreatedMs else { return false }
     return executable - min(library, dates?.documentsCreatedMs ?? library) <= bufferMs
   }
+
+  /// What a build may be newer than the app's folders in a new install, for what nobody can take
+  /// back. iOS gives the file of the build the date on which it was made, or at the latest that of
+  /// the download.
+  static let shortBufferMs: Int64 = 3_600_000
+
+  /// The same with an hour for the day, and only when the phone told all the dates. A new install
+  /// needs no more, and an update later on its first day is not one. An update that was built
+  /// before the install can't be told from a new install.
+  static func isSurelyNew(_ dates: InstallDates?) -> Bool {
+    guard let executable = dates?.executableCreatedMs, let library = dates?.libraryCreatedMs,
+      let documents = dates?.documentsCreatedMs
+    else { return false }
+    return executable - min(library, documents) <= shortBufferMs
+  }
 }
