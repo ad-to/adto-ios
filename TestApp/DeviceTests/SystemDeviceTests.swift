@@ -200,6 +200,8 @@ final class SystemDeviceTests: XCTestCase {
     XCTAssertEqual(device.infoText("CFBundleIdentifier"), Bundle.main.bundleIdentifier)
     XCTAssertNil(device.infoText("CFBundleURLTypes"), "a list")
     XCTAssertNil(device.infoText("NSAdvertisingAttributionReportEndpoint"), "this app asks for no copies")
+    XCTAssertTrue(device.hasInfo("CFBundleURLTypes"))
+    XCTAssertFalse(device.hasInfo("NSAdvertisingAttributionReportEndpoint"))
     XCTAssertEqual(device.infoSwitch("LSRequiresIPhoneOS"), true)
     XCTAssertNil(device.infoSwitch("CFBundleIdentifier"), "a text")
     XCTAssertNil(device.infoSwitch("FacebookSKAdNetworkReportEnabled"))

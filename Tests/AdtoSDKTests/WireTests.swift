@@ -174,11 +174,11 @@ final class WireTests: XCTestCase {
     XCTAssertEqual(settings.environment, .live)
     XCTAssertEqual(settings.readClipboardOnInstall, true)
     var written = Json(Json.object(settings.json).text)?.object
-    // The sample is from before this switch, which is on then, and before its address.
-    XCTAssertEqual(written?["apple_ad_reports"], .bool(true))
-    XCTAssertEqual(written?["apple_ad_reports_endpoint"], .null)
-    written?["apple_ad_reports"] = nil
-    written?["apple_ad_reports_endpoint"] = nil
+    // A sample from before this switch and its address: on then, and no address.
+    XCTAssertEqual(written?["apple_ad_reports"], json["apple_ad_reports"] ?? .bool(true))
+    XCTAssertEqual(written?["apple_ad_reports_endpoint"], json["apple_ad_reports_endpoint"] ?? .null)
+    written?["apple_ad_reports"] = json["apple_ad_reports"]
+    written?["apple_ad_reports_endpoint"] = json["apple_ad_reports_endpoint"]
     XCTAssertEqual(written, json, "nothing is lost")
   }
 

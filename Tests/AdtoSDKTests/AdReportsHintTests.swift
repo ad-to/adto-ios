@@ -12,12 +12,8 @@ final class AdReportsHintTests: XCTestCase {
   private static let wanted: JsonObject = [
     "apple_ad_reports": .bool(true), "apple_ad_reports_endpoint": .string("https://adto.app"),
   ]
-  private static let lines = """
-    <key>NSAdvertisingAttributionReportEndpoint</key>
-    <string>https://adto.app</string>
-    <key>AttributionCopyEndpoint</key>
-    <string>https://adto.app</string>
-    """
+  private static func line(_ key: String) -> String { "<key>\(key)</key>\n<string>https://adto.app</string>" }
+  private static let lines = "\(line(skAdNetwork))\n\(line(adAttributionKit))"
 
   private static func config(debug: Bool = true, collect: Set<AdtoCollection>? = nil) -> AdtoConfig {
     var config = Harness.config
@@ -57,23 +53,63 @@ final class AdReportsHintTests: XCTestCase {
   func testTheInstallSaysWhereTheReportsGo() async {
     let one = Self.skAdNetwork
     let two = Self.adAttributionKit
+    let adto = "https://adto.app"
+    let tool = "https://tool.example.com"
     let cases: [([String: String], String)] = [
-      ([one: "https://adto.app", two: "https://adto.app"], "adto"),
-      ([one: "https://adto.app"], "adto"), ([two: "https://adto.app"], "adto"),
-      ([one: "https://adto.app/"], "adto"), ([two: "HTTPS://AdTo.App"], "adto"),
-      ([one: "https://tool.example.com", two: "https://adto.app"], "adto"),
-      ([one: "https://adto.app", two: "https://tool.example.com"], "adto"),
-      (Self.foreign, "other"), ([two: "https://tool.example.com"], "other"),
-      ([one: "https://adto.app.example.com"], "other"), ([one: "https://www.adto.app"], "other"),
-      ([one: "https://adto.app/reports"], "other"), ([one: "https://adto.app//"], "other"),
-      ([one: "http://adto.app"], "other"), ([one: "adto.app"], "other"), ([one: " https://adto.app"], "other"),
-      ([:], "none"), ([one: "", two: " \n"], "none"), (["AnotherKey": "https://adto.app"], "none"),
+      ([one: adto, two: adto], "adto"),
+      ([one: adto], "partial"), ([two: adto], "partial"),
+      ([one: adto, two: " "], "partial"), ([one: "", two: adto], "partial"),
+      ([one: adto, two: tool], "partial"), ([one: tool, two: adto], "partial"),
+      ([one: tool, two: tool], "other"), ([one: tool], "other"), ([two: tool], "other"),
+      ([one: " ", two: tool], "other"),
+      ([:], "none"), ([one: "", two: " \n"], "none"), (["AnotherKey": adto], "none"),
     ]
     for (infoTexts, word) in cases {
       let h = harness([:], infoTexts)
       await h.open()
       XCTAssertEqual(said(h), [word], "\(infoTexts)")
     }
+  }
+
+  /// Apple uses only the domain, so what else is in the address changes nothing.
+  func testEveryAddressOnTheDomainOfAdToIsAdTos() {
+    for address in [
+      "https://adto.app", "https://adto.app/", "https://adto.app//", "HTTPS://AdTo.App/",
+      "https://adto.app/reports?a=b#c", "https://adto.app?a=b", "https://adto.app:443", "https://adto.app:8443/reports",
+      "https://www.adto.app", "https://a-1.b.ADTO.app/x", " https://adto.app", "https://adto.app \n",
+      "\t https://acme.adto.app/ ",
+    ] {
+      XCTAssertEqual(endpoint(address), .adto, address)
+    }
+    for address in [
+      "https://tool.example.com", "http://adto.app", "adto.app", "//adto.app", "https:adto.app", "https://",
+      "https://adto.app.example.com", "https://adto.app.", "https://myadto.app", "https://notadto.app/adto.app",
+      "https://adtoXapp", "https://example.com/https://adto.app", "https://example.com?https://adto.app",
+      "https://example.com/.adto.app", "https://example.com#.adto.app", "https://adto.app@example.com",
+      "https://adto.app:443@example.com", "https://.adto.app", "x https://adto.app", "https://adto.app x",
+      "https:// adto.app",
+    ] {
+      XCTAssertEqual(endpoint(address), .other, address)
+    }
+  }
+
+  /// This address under both keys.
+  private func endpoint(_ address: String) -> AdReportsEndpoint {
+    let device = FakeDevice()
+    device.values.infoTexts = [Self.skAdNetwork: address, Self.adAttributionKit: address]
+    return .inApp(device)
+  }
+
+  /// Such as a number or a list. It is there, so the key is not missing.
+  func testAValueThatIsNoTextIsAnotherAddress() async throws {
+    let h = harness()
+    h.device.values.infoSwitches = [Self.skAdNetwork: true]
+    await h.open(Self.config())
+    XCTAssertEqual(said(h), ["other"])
+    XCTAssertTrue(try XCTUnwrap(hints(h).first).contains("go to another tool"))
+    h.device.values.infoTexts = [Self.adAttributionKit: "https://adto.app"]
+    let warnings = try await warnings(h)
+    XCTAssertTrue(try XCTUnwrap(warnings.first).contains("another tool gets these reports"))
   }
 
   func testNoRequestAndNoLogNamesTheOtherAddress() async throws {
@@ -113,21 +149,57 @@ final class AdReportsHintTests: XCTestCase {
     XCTAssertTrue(hint.contains("dashboard"), hint)
   }
 
+  func testWithOneLineTheHintHasOnlyTheOther() async throws {
+    let (one, two) = (Self.skAdNetwork, Self.adAttributionKit)
+    for (infoTexts, missing, there) in [
+      ([two: "https://adto.app"], one, two), ([one: "https://adto.app", two: " "], two, one),
+    ] {
+      let h = harness(Self.wanted, infoTexts)
+      await h.open(Self.config())
+      let hint = try XCTUnwrap(hints(h).first)
+      XCTAssertEqual(hints(h).count, 1)
+      XCTAssertTrue(hint.contains("only in part"), hint)
+      XCTAssertTrue(hint.contains("\n\(Self.line(missing))\n"), hint)
+      XCTAssertFalse(hint.contains(there), hint)
+      XCTAssertTrue(hint.contains("your target's Info.plist"), hint)
+      XCTAssertTrue(hint.contains("dashboard"), hint)
+      XCTAssertFalse(hint.contains("tool"), hint)
+      let warnings = try await warnings(h)
+      XCTAssertEqual(warnings, [hint])
+    }
+  }
+
+  func testTheHintSaysWhoGetsTheOtherPart() async throws {
+    let h = harness(Self.wanted, Self.foreign.merging([Self.adAttributionKit: "https://adto.app"]) { $1 })
+    await h.open(Self.config())
+    let hint = try XCTUnwrap(hints(h).first)
+    XCTAssertEqual(hints(h).count, 1)
+    XCTAssertTrue(hint.contains("only in part"), hint)
+    XCTAssertTrue(hint.contains("another tool gets these reports"), hint)
+    XCTAssertTrue(hint.contains("stops that tool's reports"), hint)
+    XCTAssertTrue(hint.contains("\n\(Self.line(Self.skAdNetwork))\n"), hint)
+    XCTAssertFalse(hint.contains(Self.adAttributionKit), hint)
+    XCTAssertTrue(hint.contains("dashboard"), hint)
+    XCTAssertFalse(hint.contains("tool.example.com"), hint)
+  }
+
   func testWithoutAReasonThereIsNoHint() async throws {
-    let cases: [(String, JsonObject, [String: String], Set<AdtoCollection>?)] = [
-      ("one key has it", Self.wanted, Self.foreign.merging([Self.adAttributionKit: "https://adto.app"]) { $1 }, nil),
-      ("an older server", [:], [:], nil),
-      ("the setup has not begun", ["apple_ad_reports_endpoint": .null], [:], nil),
-      ("no address", ["apple_ad_reports_endpoint": .string(" ")], [:], nil),
+    let cases: [(String, JsonObject, [String: String])] = [
+      (
+        "both keys have it", Self.wanted,
+        [Self.skAdNetwork: "https://adto.app", Self.adAttributionKit: "https://www.adto.app/"]
+      ),
+      ("an older server", [:], [:]),
+      ("the setup has not begun", ["apple_ad_reports_endpoint": .null], [:]),
+      ("no address", ["apple_ad_reports_endpoint": .string(" ")], [:]),
       (
         "off in the dashboard",
-        ["apple_ad_reports": .bool(false), "apple_ad_reports_endpoint": .string("https://adto.app")], [:], nil
+        ["apple_ad_reports": .bool(false), "apple_ad_reports_endpoint": .string("https://adto.app")], [:]
       ),
-      ("off in the app", Self.wanted, [:], [.pasteboard]),
     ]
-    for (name, fields, infoTexts, collect) in cases {
+    for (name, fields, infoTexts) in cases {
       let h = harness(fields, infoTexts)
-      await h.open(Self.config(collect: collect))
+      await h.open(Self.config())
       XCTAssertEqual(h.server.installs.count, 1, name)
       XCTAssertEqual(hints(h), [], name)
       let warnings = try await warnings(h)
@@ -135,10 +207,15 @@ final class AdReportsHintTests: XCTestCase {
     }
   }
 
-  func testAnAppThatNamesTheReportsGetsTheHint() async {
-    let h = harness()
-    await h.open(Self.config(collect: [.appleAdReports]))
-    XCTAssertEqual(hints(h).count, 1)
+  /// Also without them on its list: the lines are missing all the same.
+  func testAnAppThatNamesTheReportsGetsTheHint() async throws {
+    for collect: Set<AdtoCollection> in [[.appleAdReports], [.pasteboard]] {
+      let h = harness()
+      await h.open(Self.config(collect: collect))
+      XCTAssertEqual(hints(h).count, 1, "\(collect)")
+      let warnings = try await warnings(h)
+      XCTAssertEqual(warnings, hints(h), "\(collect)")
+    }
   }
 
   /// A release app prints nothing. Only who asks gets the answer.

@@ -9,9 +9,7 @@ final class BehaviourCasesTests: XCTestCase {
   /// The cases that can't pass yet, and which part of the SDK is missing for each. They
   /// run all the same: one that passes has to leave this list, and one that fails without
   /// being here is a mistake in the SDK.
-  private static let waiting: [String: String] = [
-    "consent-yes-waits-for-settings": "links that are reported after a first yes without waiting for the settings"
-  ]
+  private static let waiting: [String: String] = [:]
 
   func testEveryCaseForThisPhone() async throws {
     let file = try BehaviourFile.read()
