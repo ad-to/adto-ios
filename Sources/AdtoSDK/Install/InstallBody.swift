@@ -138,6 +138,7 @@ enum InstallBody {
       "asa_token": Json(reads.signals.appleAdsToken),
       "apple_ad_reports": Json(core.registrar?.appleAdReports.outcome?.rawValue),
       "apple_ad_reports_error": Json(core.registrar?.appleAdReports.error),
+      "apple_ad_reports_endpoint": .string(AdReportsEndpoint.inApp(core.seams.device).rawValue),
       "ad_id": Json(reads.advertisingID?.id),
       "ad_tracking_limited": Json(reads.advertisingID?.limited),
     ]

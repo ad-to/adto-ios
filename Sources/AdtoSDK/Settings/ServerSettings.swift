@@ -14,6 +14,7 @@ final class ServerSettings {
   /// Who waits for the running request, by the consent generation it belongs to.
   /// There is at most one request in each.
   private var waiting: [Int: [Answer<SdkSettings>]] = [:]
+  private var hasHintedAdReports = false
 
   init(core: Core) {
     self.core = core
@@ -29,6 +30,15 @@ final class ServerSettings {
   /// Reads the file. Sends nothing.
   func load(_ config: AdtoConfig) {
     store.load(owner: SdkSettingsStore.owner(of: config))
+    // Old ones may no longer be true. A request follows then.
+    if isFresh { hintAdReports() }
+  }
+
+  /// Once in a launch, and only with debug logging.
+  private func hintAdReports() {
+    guard !hasHintedAdReports, let hint = core.adReportsHint else { return }
+    hasHintedAdReports = true
+    core.seams.log.debug(hint)
   }
 
   /// Fetches them if they are old and collection is on. Nobody waits.
@@ -106,7 +116,10 @@ final class ServerSettings {
   private func ended(_ settings: SdkSettings?, generation: Int) {
     // An answer that came after a no is for nobody.
     let settings = core.canSend(generation) ? settings : nil
-    if let settings { store.save(settings, nowMs: core.seams.clock.wallMs()) }
+    if let settings {
+      store.save(settings, nowMs: core.seams.clock.wallMs())
+      hintAdReports()
+    }
     for answer in waiting.removeValue(forKey: generation) ?? [] { answer.give(settings) }
     if let settings { core.registrar?.appleAdReports.decide(settings) }
   }

@@ -44,9 +44,9 @@ final class BehaviourCasesTests: XCTestCase {
   // MARK: - The runner itself
 
   /// The file with one case that has these steps.
-  private func file(_ steps: String, more: String = "") throws -> BehaviourFile {
+  private func file(_ steps: String, more: String = "", start startMore: String = "") throws -> BehaviourFile {
     var json = try BehaviourFile.read().json
-    let start = #""id":"made-up","topic":"t","about":"a","source":["none"],"start":{"setup":"installed"}"#
+    let start = #""id":"made-up","topic":"t","about":"a","source":["none"],"start":{"setup":"installed"\#(startMore)}"#
     json["cases"] = Json("[{\(start),\"steps\":[\(steps)]\(more)}]")
     return try BehaviourFile(.object(json))
   }
@@ -64,6 +64,10 @@ final class BehaviourCasesTests: XCTestCase {
       }
     }
     XCTAssertNoThrow(try file(#"{"launch":{}},{"wait":"1s"}"#))
+    for infoPlist in [#"{"CFBundleName":"x"}"#, #"{"AttributionCopyEndpoint":""}"#, "true"] {
+      XCTAssertThrowsError(try file(#"{"launch":{}}"#, start: #","info_plist":\#(infoPlist)"#), infoPlist)
+    }
+    XCTAssertNoThrow(try file(#"{"launch":{}}"#, start: #","info_plist":{"AttributionCopyEndpoint":"x"}"#))
   }
 
   func testEverySurpriseFailsTheCase() async throws {

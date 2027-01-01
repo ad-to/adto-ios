@@ -100,6 +100,7 @@ final class FakeDevice: DeviceAccess {
   @MainActor func launchInfo() -> LaunchInfo { values.launchInfo }
   func urlSchemes() -> [String] { values.urlSchemes }
   func infoText(_ key: String) -> String? { values.infoTexts[key] }
+  func hasInfo(_ key: String) -> Bool { infoText(key) != nil || infoSwitch(key) != nil }
   func infoSwitch(_ key: String) -> Bool? { values.infoSwitches[key] }
   func savedSwitch(_ key: String) -> Bool? { values.savedSwitches[key] }
   func hasClass(_ name: String) -> Bool { values.classes.contains(name) }

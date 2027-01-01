@@ -53,6 +53,10 @@ struct SystemDevice: DeviceAccess {
     Bundle.main.object(forInfoDictionaryKey: key) as? String
   }
 
+  func hasInfo(_ key: String) -> Bool {
+    Bundle.main.object(forInfoDictionaryKey: key) != nil
+  }
+
   func infoSwitch(_ key: String) -> Bool? {
     Bundle.main.object(forInfoDictionaryKey: key) as? Bool
   }

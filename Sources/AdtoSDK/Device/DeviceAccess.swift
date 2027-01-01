@@ -27,6 +27,9 @@ protocol DeviceAccess: Sendable {
   /// A text in the app's Info.plist, and nil for a value of another type.
   func infoText(_ key: String) -> String?
 
+  /// Whether the app's Info.plist has this key, with a value of any type.
+  func hasInfo(_ key: String) -> Bool
+
   /// A Boolean in the app's Info.plist, and nil for a value of another type.
   func infoSwitch(_ key: String) -> Bool?
 

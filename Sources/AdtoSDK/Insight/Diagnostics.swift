@@ -16,12 +16,14 @@ struct Diagnostics: Sendable {
   private let settings: SdkSettings?
   /// The account's link domains that the SDK only knows from the server.
   private let unlistedDomains: [String]
+  private let adReportsHint: String?
 
   init(_ core: Core, isReleaseBuild: Bool) {
     self.isReleaseBuild = isReleaseBuild
     isChoiceUnreadable = core.state.isUnreadable
     environment = core.config?.environment
     settings = core.serverSettings.current
+    adReportsHint = core.adReportsHint
     let listed = UrlParser(
       baseUrl: core.config?.effectiveBaseUrl ?? AdtoConfig.defaultBaseUrl,
       rootDomain: core.config?.effectiveLinkRootDomain, ownDomains: core.config?.linkDomains ?? [], username: nil)
@@ -74,6 +76,7 @@ struct Diagnostics: Sendable {
     {
       warnings.append("The URL scheme \"\(scheme)\" from the dashboard is not in Info.plist CFBundleURLTypes.")
     }
+    if let adReportsHint { warnings.append(adReportsHint) }
     for domain in unlistedDomains {
       warnings.append(
         "The link domain \(domain) is not in AdtoConfig.linkDomains: its links can be dropped at the first launch, "
