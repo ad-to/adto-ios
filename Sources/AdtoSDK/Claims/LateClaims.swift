@@ -229,11 +229,10 @@ final class LateClaims: ClaimsSlot {
         method: .post, path: "/api/v1/app-installs/\(UrlText.component(id))/claim", body: { _ in signal },
         origin: .sdk(generation: generation), timeoutMs: Self.timeoutMs,
         isWanted: { $0.claims?.registeredID == id && isWanted($0) })
-      // An answer without the server's id is from something in between.
-      guard let response = try? await ApiClient(line).send(call), response.headers["x-request-id"] != nil,
-        (200..<300).contains(response.status) || response.status == 404
-      else { return line.seams.log.debug("The server has not taken what came late about the install") }
-      let install = response.status == 404 ? nil : Json(response.body)?.object.map { AdtoInstall($0) }
+      guard let response = try? await ApiClient(line).send(call), let verdict = Verdict(response) else {
+        return line.seams.log.debug("The server has not taken what came late about the install")
+      }
+      let install = verdict.install
       await line.run { line in
         // Another one may have taken its place since, and this says nothing about it.
         guard line.core.claims?.registeredID == id else { return }
@@ -241,6 +240,26 @@ final class LateClaims: ClaimsSlot {
         if let install, install.isUpgraded { line.core.publish(install) }
       }
     }
+  }
+}
+
+/// What the server says to a claim, for good. Any other answer leaves the signal open.
+private struct Verdict {
+  /// Nil when the server does not know the install.
+  let install: AdtoInstall?
+
+  /// An answer without the server's id is from something in between. So is a yes that names
+  /// no install: the server always names it.
+  init?(_ response: HttpResponse) {
+    guard response.headers["x-request-id"] != nil else { return nil }
+    if response.status == 404 {
+      install = nil
+      return
+    }
+    guard (200..<300).contains(response.status), let json = Json(response.body)?.object,
+      let id = json["install_id"]?.string, !id.allSatisfy(\.isWhitespace)
+    else { return nil }
+    install = AdtoInstall(json)
   }
 }
 

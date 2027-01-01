@@ -186,7 +186,8 @@ final class PasteboardTests: XCTestCase {
   }
 
   func testWhatIsClearedWithAClaim() async {
-    for reply in [Claims.upgraded, Claims.unchanged, .error(404, "not_found"), .fails(.dns)] {
+    let namesNoInstall = FakeServer.Reply.json(#"{"claim":"upgraded"}"#)
+    for reply in [Claims.upgraded, Claims.unchanged, namesNoInstall, .error(404, "not_found"), .fails(.dns)] {
       for isCopiedOver in [false, true] {
         let h = Harness.withALink()
         h.server.reply(to: Claims.anyPath, reply)

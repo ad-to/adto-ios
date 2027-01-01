@@ -135,13 +135,16 @@ final class AppleAdsTokenTests: XCTestCase {
       (.error(404, "install_not_found"), true, true), (Claims.unchanged, false, false),
       (.error(404, "x"), false, false), (.error(302, "x"), true, false), (.error(400, "x"), true, false),
       (.error(429, "x"), true, false), (.error(503, "x"), true, false), (offline, true, false),
+      // An answer that names no install is not the server's, whatever its headers say.
+      (.json(#"{"ok":true}"#), true, false), (.json(#"{"install_id":" "}"#), true, false),
+      (.json("a page"), true, false),
     ]
     for (reply, tellsID, isFinal) in cases {
       let h = registered()
       h.server.reply(to: Claims.anyPath, reply)
       h.server.tellsTime = tellsID
       await h.open(Claims.withToken)
-      let name = "\(reply.status) \(tellsID)"
+      let name = "\(reply.status) \(tellsID) \(reply.body)"
       XCTAssertEqual(h.server.claims.count, 1, name)
       XCTAssertEqual(h.savedInstall?["asa_claimed"], .bool(isFinal), name)
       await h.advance(600_000)

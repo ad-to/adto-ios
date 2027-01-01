@@ -64,7 +64,8 @@ public enum AdtoCollection: Sendable {
   case pasteboard
   /// The Apple Ads attribution token, which tells which Apple Ads campaign brought the
   /// install. No question to the user and no advertising id. By default as set in the
-  /// dashboard, else on. In the App Store privacy answers it is Advertising Data.
+  /// dashboard (Integrations → Apple Ads), else on. In the App Store privacy answers it is
+  /// Advertising Data.
   ///
   /// To prevent the SDK from reading or sending it even on the first launch, set a
   /// `collect` list without it. The dashboard switch takes effect once the SDK receives the

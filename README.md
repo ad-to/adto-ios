@@ -27,13 +27,13 @@ An app that moves from our Flutter SDK to this one keeps its install.
 ## Install
 
 In Xcode, choose **File → Add Package Dependencies…** and paste `https://github.com/ad-to/adto-ios`. Set
-**Dependency Rule** to **Exact Version** and enter `1.0.0-beta.1`. Then add the product **AdtoSDK** to your app's target.
+**Dependency Rule** to **Exact Version** and enter `1.0.0-beta.2`. Then add the product **AdtoSDK** to your app's target.
 
 Or in a `Package.swift`:
 
 ```swift
 dependencies: [
-  .package(url: "https://github.com/ad-to/adto-ios", exact: "1.0.0-beta.1")
+  .package(url: "https://github.com/ad-to/adto-ios", exact: "1.0.0-beta.2")
 ],
 targets: [
   .target(name: "MyApp", dependencies: [.product(name: "AdtoSDK", package: "adto-ios")])
@@ -378,7 +378,7 @@ iPhone taps still get a page that copies a link which nothing reads.
 AdTo shows which Apple Ads campaign brought an install. The SDK reads Apple's token for it at the first launch. This is
 on by default. The user sees no question, and the SDK never reads the advertising id.
 
-To turn it off, use the **Apple Ads** switch in **Dashboard → Apps → your app → Integrations**, or a `collect` list
+To turn it off, use the **Apple Ads** switch in **Dashboard → Integrations → Apple Ads**, or a `collect` list
 without `.appleSearchAdsToken`:
 
 ```swift
