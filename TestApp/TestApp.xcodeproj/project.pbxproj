@@ -7,6 +7,8 @@
 	objects = {
 
 		AD700000000000000000000D /* AdtoSDK in Frameworks */ = {isa = PBXBuildFile; productRef = AD700000000000000000000C /* AdtoSDK */; };
+		AD7000000000000000000020 /* AdtoSDK in Frameworks */ = {isa = PBXBuildFile; productRef = AD7000000000000000000022 /* AdtoSDK */; };
+		AD7000000000000000000021 /* AdtoAdId in Frameworks */ = {isa = PBXBuildFile; productRef = AD7000000000000000000023 /* AdtoAdId */; };
 		AD7000000000000000000015 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = AD7000000000000000000001 /* Project object */;
@@ -14,8 +16,17 @@
 			remoteGlobalIDString = AD7000000000000000000002;
 			remoteInfo = TestApp;
 		};
+		AD7000000000000000000024 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AD7000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AD7000000000000000000026;
+			remoteInfo = TestAppAdId;
+		};
 		AD7000000000000000000006 /* TestApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TestApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AD7000000000000000000007 /* DeviceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DeviceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AD7000000000000000000028 /* TestAppAdId.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TestAppAdId.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AD7000000000000000000029 /* AdIdDeviceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AdIdDeviceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		AD700000000000000000001F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AD7000000000000000000008 /* App */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -32,12 +43,30 @@
 			path = ../Tests/AdtoSDKTests;
 			sourceTree = "<group>";
 		};
+		AD700000000000000000002A /* AdIdApp */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AdIdApp;
+			sourceTree = "<group>";
+		};
+		AD700000000000000000002B /* AdIdDeviceTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = AdIdDeviceTests;
+			sourceTree = "<group>";
+		};
+		AD700000000000000000002C /* AdtoAdIdTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ../Tests/AdtoAdIdTests;
+			sourceTree = "<group>";
+		};
 		AD7000000000000000000005 = {
 			isa = PBXGroup;
 			children = (
 				AD7000000000000000000008 /* App */,
 				AD7000000000000000000009 /* DeviceTests */,
 				AD700000000000000000000A /* AdtoSDKTests */,
+				AD700000000000000000002A /* AdIdApp */,
+				AD700000000000000000002B /* AdIdDeviceTests */,
+				AD700000000000000000002C /* AdtoAdIdTests */,
 				AD700000000000000000001F /* Info.plist */,
 				AD7000000000000000000004 /* Products */,
 			);
@@ -48,6 +77,8 @@
 			children = (
 				AD7000000000000000000006 /* TestApp.app */,
 				AD7000000000000000000007 /* DeviceTests.xctest */,
+				AD7000000000000000000028 /* TestAppAdId.app */,
+				AD7000000000000000000029 /* AdIdDeviceTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -89,6 +120,50 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		AD7000000000000000000013 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AD700000000000000000002D = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AD700000000000000000002E = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AD7000000000000000000020 /* AdtoSDK in Frameworks */,
+				AD7000000000000000000021 /* AdtoAdId in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AD700000000000000000002F = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AD7000000000000000000030 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AD7000000000000000000031 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AD7000000000000000000032 = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -142,6 +217,54 @@
 			productReference = AD7000000000000000000007;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		AD7000000000000000000026 /* TestAppAdId */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AD7000000000000000000033;
+			buildPhases = (
+				AD700000000000000000002D,
+				AD700000000000000000002E,
+				AD700000000000000000002F,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				AD700000000000000000002A,
+			);
+			name = TestAppAdId;
+			packageProductDependencies = (
+				AD7000000000000000000022 /* AdtoSDK */,
+				AD7000000000000000000023 /* AdtoAdId */,
+			);
+			productName = TestAppAdId;
+			productReference = AD7000000000000000000028;
+			productType = "com.apple.product-type.application";
+		};
+		AD7000000000000000000027 /* AdIdDeviceTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AD7000000000000000000034;
+			buildPhases = (
+				AD7000000000000000000030,
+				AD7000000000000000000031,
+				AD7000000000000000000032,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AD7000000000000000000025,
+			);
+			fileSystemSynchronizedGroups = (
+				AD700000000000000000002B,
+				AD700000000000000000002C,
+			);
+			name = AdIdDeviceTests;
+			packageProductDependencies = (
+			);
+			productName = AdIdDeviceTests;
+			productReference = AD7000000000000000000029;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		AD7000000000000000000001 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
@@ -150,6 +273,9 @@
 				TargetAttributes = {
 					AD7000000000000000000003 = {
 						TestTargetID = AD7000000000000000000002;
+					};
+					AD7000000000000000000027 = {
+						TestTargetID = AD7000000000000000000026;
 					};
 				};
 			};
@@ -171,12 +297,19 @@
 			targets = (
 				AD7000000000000000000002 /* TestApp */,
 				AD7000000000000000000003 /* DeviceTests */,
+				AD7000000000000000000026 /* TestAppAdId */,
+				AD7000000000000000000027 /* AdIdDeviceTests */,
 			);
 		};
 		AD7000000000000000000014 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = AD7000000000000000000002 /* TestApp */;
 			targetProxy = AD7000000000000000000015 /* PBXContainerItemProxy */;
+		};
+		AD7000000000000000000025 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AD7000000000000000000026 /* TestAppAdId */;
+			targetProxy = AD7000000000000000000024 /* PBXContainerItemProxy */;
 		};
 		AD7000000000000000000019 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -264,6 +397,56 @@
 			};
 			name = Release;
 		};
+		AD7000000000000000000035 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.adto.sdk.testapp.adid;
+			};
+			name = Debug;
+		};
+		AD7000000000000000000036 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = app.adto.sdk.testapp.adid;
+			};
+			name = Release;
+		};
+		AD7000000000000000000037 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				PRODUCT_BUNDLE_IDENTIFIER = app.adto.sdk.testapp.adid.tests;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TestAppAdId.app/TestAppAdId";
+			};
+			name = Debug;
+		};
+		AD7000000000000000000038 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				PRODUCT_BUNDLE_IDENTIFIER = app.adto.sdk.testapp.adid.tests;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/TestAppAdId.app/TestAppAdId";
+			};
+			name = Release;
+		};
 		AD7000000000000000000016 /* Build configuration list for PBXProject "TestApp" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -291,6 +474,24 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		AD7000000000000000000033 /* Build configuration list for PBXNativeTarget "TestAppAdId" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AD7000000000000000000035 /* Debug */,
+				AD7000000000000000000036 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AD7000000000000000000034 /* Build configuration list for PBXNativeTarget "AdIdDeviceTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AD7000000000000000000037 /* Debug */,
+				AD7000000000000000000038 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		AD700000000000000000000B /* XCLocalSwiftPackageReference ".." */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ..;
@@ -298,6 +499,14 @@
 		AD700000000000000000000C /* AdtoSDK */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = AdtoSDK;
+		};
+		AD7000000000000000000022 /* AdtoSDK */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AdtoSDK;
+		};
+		AD7000000000000000000023 /* AdtoAdId */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AdtoAdId;
 		};
 	};
 	rootObject = AD7000000000000000000001 /* Project object */;

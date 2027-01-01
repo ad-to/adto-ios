@@ -5,7 +5,10 @@ let package = Package(
   name: "adto-ios",
   platforms: [.iOS(.v15)],
   products: [
-    .library(name: "AdtoSDK", targets: ["AdtoSDK"])
+    .library(name: "AdtoSDK", targets: ["AdtoSDK"]),
+    // The advertising id, for the apps that want it. Only this one links Apple's
+    // frameworks for it and says "used for tracking" in its privacy manifest.
+    .library(name: "AdtoAdId", targets: ["AdtoAdId"]),
   ],
   targets: [
     // The files every AdTo SDK shares as source, in Swift 5 mode because they
@@ -16,6 +19,12 @@ let package = Package(
       swiftSettings: [.swiftLanguageMode(.v5)]
     ),
     .target(name: "AdtoSDK", dependencies: ["AdtoShared"]),
+    .target(
+      name: "AdtoAdId",
+      dependencies: ["AdtoSDK"],
+      resources: [.process("PrivacyInfo.xcprivacy")],
+      linkerSettings: [.linkedFramework("AdSupport"), .linkedFramework("AppTrackingTransparency")]
+    ),
   ],
   swiftLanguageModes: [.v6]
 )

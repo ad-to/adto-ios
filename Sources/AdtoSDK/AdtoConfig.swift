@@ -28,6 +28,15 @@ public struct AdtoConfig: Sendable {
   /// exact: what it leaves out is never collected, whatever the dashboard says.
   public var collect: Set<AdtoCollection>?
 
+  /// Reads the advertising id (IDFA) for the registration of the install. Pass
+  /// `AdtoAdId.provider` from the product `AdtoAdId` of this package. Nil: none is read or
+  /// sent. AdtoSDK itself never reads it.
+  ///
+  /// It is asked only while collection is on, at each try to register the install, and has
+  /// 1.5 seconds. An error counts as no id. The id goes with the registration only: start with
+  /// `enabled: false`, ask the user for permission, and then call `setEnabled(true)`.
+  public var advertisingIdProvider: AdtoAdvertisingIdProvider?
+
   /// Keeps the device id in the Keychain, so it is the same after a reinstall.
   /// With false it changes with each reinstall. Only counts when the device tier
   /// is collected.
@@ -47,6 +56,7 @@ public struct AdtoConfig: Sendable {
     linkRootDomain = nil
     linkDomains = []
     collect = nil
+    advertisingIdProvider = nil
     persistDeviceId = true
     environment = nil
     debugLogging = false
@@ -73,7 +83,37 @@ public enum AdtoCollection: Sendable {
   /// switch is off. By default only a new install sends one; a phone that had the app
   /// before does so only when `collect` names it.
   case appleSearchAdsToken
+  /// The advertising id (IDFA) from `AdtoConfig.advertisingIdProvider`. Without a provider
+  /// this does nothing; with one it is on by default. In the App Store privacy answers it is
+  /// a Device ID, linked to the user and used for tracking.
+  case adId
 }
+
+/// An advertising id, as `AdtoConfig.advertisingIdProvider` gives it.
+public struct AdtoAdvertisingId: Sendable, Equatable {
+  /// The IDFA. Nil when `limited`.
+  public var id: String?
+
+  /// The user has not allowed tracking. Then the SDK sends no id, only that it is limited. A
+  /// blank id and one of zeros count as limited too.
+  public var limited: Bool
+
+  public init(id: String? = nil, limited: Bool = false) {
+    self.id = id
+    self.limited = limited
+  }
+
+  /// What may be sent of it. Blank or all zeros is what there is without the user's permission,
+  /// so it counts as limited, whatever `limited` says.
+  package var sendable: AdtoAdvertisingId {
+    let id = id?.trimmingCharacters(in: .whitespacesAndNewlines)
+    if limited || id?.allSatisfy({ $0 == "0" || $0 == "-" }) == true { return AdtoAdvertisingId(limited: true) }
+    return AdtoAdvertisingId(id: id)
+  }
+}
+
+/// Reads the advertising id. Nil when there is nothing to say about it.
+public typealias AdtoAdvertisingIdProvider = @Sendable () async throws -> AdtoAdvertisingId?
 
 /// Which of an account's two environments a key belongs to.
 public enum AdtoEnvironment: Sendable {
@@ -116,6 +156,8 @@ extension AdtoConfig {
   }
 
   var collectsDeviceTier: Bool { collect?.contains(.deviceTier) ?? true }
+  /// Also needs a provider.
+  var collectsAdId: Bool { advertisingIdProvider != nil && collect?.contains(.adId) ?? true }
   /// Nil leaves it to the dashboard, and then to the default, which is on.
   var appleAdsSetting: Bool? { collect?.contains(.appleSearchAdsToken) }
   /// Nil leaves it to the dashboard, and then to the default, which is on.

@@ -8,6 +8,8 @@ struct InstallReads: Sendable {
   var osVersion: String?
   var language: String?
   var signals = InstallSignals()
+  /// Only with a provider of the app. No id when it is limited.
+  var advertisingID: AdtoAdvertisingId?
 
   // Only with the device tier.
   var deviceID: String?
@@ -35,10 +37,12 @@ extension InstallReads {
   ) async -> InstallReads {
     let seams = line.seams
     let device = seams.device
-    let (hasDeviceTier, appInfo, id, signals) = await line.run { line in
+    let (hasDeviceTier, adIDProvider, appInfo, id, signals) = await line.run { line in
       let core = line.core
       return (
-        core.config?.collectsDeviceTier ?? false, core.device.appInfo(generation: generation),
+        core.config?.collectsDeviceTier ?? false,
+        core.config.flatMap { $0.collectsAdId ? $0.advertisingIdProvider : nil },
+        core.device.appInfo(generation: generation),
         core.device.deviceID(generation: generation),
         core.slots.claims.signals(for: state, generation: generation)
       )
@@ -54,11 +58,14 @@ extension InstallReads {
     async let screen = read(hasDeviceTier) { await device.screen() }
     async let connection = read(hasDeviceTier) { await device.connectionType() }
     async let display = read(hasDeviceTier) { await device.displaySettings() }
+    // Its error can name anything, so it is not logged.
+    async let advertisingID = read(adIDProvider != nil) { (try? await adIDProvider?())?.sendable }
     // They have their own time limit.
     async let found = line.read(generation: generation) { await signals() }
     return await InstallReads(
       dates: dates, app: app, osVersion: osVersion, language: device.language(), signals: found ?? InstallSignals(),
-      deviceID: deviceID, hardware: hardware, screen: screen, connection: connection, display: display)
+      advertisingID: advertisingID, deviceID: deviceID, hardware: hardware, screen: screen, connection: connection,
+      display: display)
   }
 }
 
@@ -122,6 +129,8 @@ enum InstallBody {
       "first_install_ts": Json(
         reads.dates?.firstInstallMs ?? reads.dates?.documentsCreatedMs ?? reads.app?.installedMs),
       "asa_token": Json(reads.signals.appleAdsToken),
+      "ad_id": Json(reads.advertisingID?.id),
+      "ad_tracking_limited": Json(reads.advertisingID?.limited),
     ]
   }
 

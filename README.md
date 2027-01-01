@@ -28,6 +28,8 @@ An app that moves from our Flutter SDK to this one keeps its install.
 
 In Xcode, choose **File → Add Package Dependencies…** and paste `https://github.com/ad-to/adto-ios`. Set
 **Dependency Rule** to **Exact Version** and enter `1.0.0-beta.2`. Then add the product **AdtoSDK** to your app's target.
+From the next version on there is a second product, **AdtoAdId**: leave it out, unless you want the
+[advertising ID](#advertising-id-idfa).
 
 Or in a `Package.swift`:
 
@@ -376,7 +378,7 @@ iPhone taps still get a page that copies a link which nothing reads.
 ### Apple Ads
 
 AdTo shows which Apple Ads campaign brought an install. The SDK reads Apple's token for it at the first launch. This is
-on by default. The user sees no question, and the SDK never reads the advertising id.
+on by default. The user sees no question, and this needs no advertising id.
 
 To turn it off, use the **Apple Ads** switch in **Dashboard → Integrations → Apple Ads**, or a `collect` list
 without `.appleSearchAdsToken`:
@@ -395,6 +397,101 @@ While Apple Ads is on, include **Advertising Data** in your App Store privacy an
 
 The answer is in `install.appleSearchAds`. While its `status` is `pending`, call `getAttributionData()` at a later
 launch.
+
+### Advertising ID (IDFA)
+
+`AdtoSDK` never reads the advertising ID. If you want it with your installs, use the second product of this package,
+**AdtoAdId**, which comes with the next version. Only add it if you need the ID: it links Apple's AdSupport and
+AppTrackingTransparency, and its privacy manifest says that your app tracks.
+
+1. Add the product **AdtoAdId** to your app's target, beside **AdtoSDK**. In a `Package.swift`, that is
+   `.product(name: "AdtoAdId", package: "adto-ios")`.
+2. Say in `Info.plist` why you ask. Without this text iOS would end the app, so the SDK then does not ask:
+
+   ```xml
+   <key>NSUserTrackingUsageDescription</key>
+   <string>This shows us which ads bring people to the app.</string>
+   ```
+
+3. Start with collection off, ask, and then turn collection on:
+
+   ```swift
+   import AdtoAdId
+   import AdtoSDK
+   import Foundation
+
+   /// Asks Apple's question, then turns collection on. Only until that worked once: after it the
+   /// SDK's saved answer counts, so a later `setEnabled(false)` of your own stays a no.
+   func startCollection() async {
+     let key = "adtoCollectionStarted"
+     guard !UserDefaults.standard.bool(forKey: key) else { return }
+     await AdtoAdId.requestTracking()
+     do {
+       try await Adto.shared.setEnabled(true)
+       UserDefaults.standard.set(true, forKey: key)
+     } catch {
+       // Not saved. The next launch tries again.
+     }
+   }
+   ```
+
+   In SwiftUI:
+
+   ```swift
+   import AdtoAdId
+   import AdtoSDK
+   import SwiftUI
+
+   @main
+   struct ExampleApp: App {
+     init() {
+       var config = AdtoConfig(apiKey: "adto_pub_your_sdk_key", enabled: false)
+       config.advertisingIdProvider = AdtoAdId.provider
+       Adto.shared.initialize(config)
+     }
+
+     var body: some Scene {
+       WindowGroup {
+         RootView().task { await startCollection() }
+       }
+     }
+   }
+   ```
+
+   In UIKit, use the same `config` in your `AppDelegate`, and call it in your `SceneDelegate`, where you also
+   [pass on the links](#open-links):
+
+   ```swift
+   func scene(
+     _ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions
+   ) {
+     Adto.shared.receive(connectionOptions)
+     // Make your window here.
+     Task { await startCollection() }
+   }
+   ```
+
+   An app without scenes calls it in `application(_:didFinishLaunchingWithOptions:)`, after `initialize`.
+
+> [!WARNING]
+> `startCollection()` turns collection on whatever the user answers to Apple's question, and undoes a no from before it
+> first ran. If your app has its [own consent question](#consent) or a switch to opt out, call it only when the user said
+> yes there.
+
+- **The ID goes only with the registration of the install.** The server does not take it later. So the user must answer
+  before `setEnabled(true)`, as above. An install that is already registered never gets one,
+  such as that of a user who had your app before you added this.
+- Until the answer, nothing is reported, and links come without `linkResolution`. Do not wait with `initialize` itself:
+  links that open the app before it are lost.
+- When the user says no, the install is registered all the same, with the note that tracking is limited and no ID.
+- iOS shows the question only while the app is active. `requestTracking()` waits for that, so an early call is safe, and
+  two calls at once ask once. It returns `.notDetermined` when the user has not answered; then call it again later.
+- `AdtoAdId.trackingStatus()` gives the answer without asking.
+- Your own provider works too. A blank ID or one of zeros counts as limited and is not sent.
+- With a `collect` list, add `.adId` to it. Without `.adId` no ID is read.
+
+**App Store Connect:** under **App Privacy**, declare **Device ID** as linked to the user and **used for tracking**, for
+Analytics and Developer's Advertising or Marketing. Without this product, Device ID is not used for tracking by the SDK.
 
 ## Customers and events
 
@@ -521,10 +618,11 @@ print(link.deepLinkPath ?? "No route")
 Your app can choose:
 
 - **if** the SDK collects, with `enabled` and `setEnabled` (see [Consent](#consent)).
-- **what** it collects, with `collect`: `.deviceTier`, `.pasteboard` and `.appleSearchAdsToken`.
+- **what** it collects, with `collect`: `.deviceTier`, `.pasteboard`, `.appleSearchAdsToken` and, with the product
+  AdtoAdId, `.adId`.
 - **whether the device id stays** when the app is installed again. `config.persistDeviceId = false` gives a new one.
 
-The package has its own privacy manifest. Read [Device data and privacy](https://docs.adto.app/sdk/device-data-and-privacy/) and
+The package has its own privacy manifest, and the product [AdtoAdId](#advertising-id-idfa) a second one. Read [Device data and privacy](https://docs.adto.app/sdk/device-data-and-privacy/) and
 [Privacy and data](https://docs.adto.app/guides/privacy-and-data/) before you fill in the App Store privacy answers.
 
 ## Test your setup
