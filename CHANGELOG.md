@@ -22,7 +22,7 @@ All notable changes to adto-ios are listed here. The format is based on
   - **App Store privacy answers:** with the product, Device ID is linked to the user and used for tracking.
     The product has its own privacy manifest that says so.
 
-## [1.0.0-beta.2] - 2026-12-31
+## [1.0.0-beta.2] - 2027-01-01
 
 **Read this before you update: the Apple Ads token is now on by default.** While it is on, your App Store
 privacy answers need **Advertising Data**. To keep it off, use the Apple Ads switch in the dashboard
